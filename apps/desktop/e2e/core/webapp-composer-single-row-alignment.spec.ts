@@ -414,6 +414,141 @@ test('two-row composer: geometry survives rest, chips, dictation and multiline a
   }
 })
 
+for (const variant of ['ordinary', 'check-in'] as const) {
+  test(`landing drafts shrink the ${variant} greeting, never the composer actions, across stage heights`, async () => {
+    const restingHeight = variant === 'check-in' ? 900 : 700
+    const page = await browser.newPage({
+      viewport: { width: 1024, height: restingHeight },
+      reducedMotion: 'reduce'
+    })
+
+    const geometry = () =>
+      page.evaluate(editorSelector => {
+        const stage = document.querySelector<HTMLElement>('[data-chat-surface]')!
+        const dock = stage.querySelector<HTMLElement>('[data-slot="composer-dock"]')!
+        const greeting = stage.querySelector<HTMLElement>('.discovery-landing-greeting')!
+        const surface = stage.querySelector<HTMLElement>('[data-slot="composer-surface"]')!
+        const editor = stage.querySelector<HTMLElement>(editorSelector)!
+        const primary = stage.querySelector<HTMLElement>('.portal-composer-send, .portal-composer-talk')!
+        const add = stage.querySelector<HTMLElement>('.portal-composer-add button')!
+        const rect = (element: Element) => {
+          const box = element.getBoundingClientRect()
+          return { bottom: box.bottom, height: box.height, top: box.top }
+        }
+        const reachable = (element: HTMLElement) => {
+          const box = element.getBoundingClientRect()
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+          return Boolean(hit && (hit === element || element.contains(hit)))
+        }
+
+        return {
+          add: { ...rect(add), reachable: reachable(add) },
+          dock: rect(dock),
+          editor: { ...rect(editor), overflow: editor.scrollHeight - editor.clientHeight },
+          greeting: { ...rect(greeting), overflow: greeting.scrollHeight - greeting.clientHeight },
+          send: { ...rect(primary), reachable: reachable(primary) },
+          stage: rect(stage),
+          surface: rect(surface)
+        }
+      }, EDITOR)
+
+    try {
+      await page.goto(variant === 'check-in' ? `${url}?landing=check-in` : `${url}?landing`)
+      if (variant === 'check-in') {
+        await expect(page.locator('[data-slot="check-in"]')).toBeVisible()
+        await expect(page.locator('.discovery-check-in-row')).toHaveCount(3)
+        await expect(page.locator('.discovery-landing-greeting[data-moment]')).toHaveCount(0)
+        await expect(page.locator('.discovery-landing-prompt')).toHaveCount(0)
+      } else {
+        await expect(page.locator('.discovery-landing-prompt')).toHaveCount(3)
+      }
+      await expect(page.locator(EDITOR)).toBeVisible({ timeout: 120_000 })
+      const resting = await geometry()
+      expect(resting.greeting.overflow).toBe(0)
+      expect((resting.dock.top + resting.dock.bottom) / 2).toBeCloseTo(
+        (resting.stage.top + resting.stage.bottom) / 2 - 15,
+        1
+      )
+
+      // C7 is taller than the prompt greeting: verify its natural resting layout high in the stage,
+      // then use the same 600px stage as the ordinary greeting for the constrained-draft probe.
+      await page.setViewportSize({ width: 1024, height: 700 })
+      await page
+        .locator(EDITOR)
+        .fill(
+          Array.from(
+            { length: 32 },
+            (_, index) => `Draft line ${index + 1}: multiline content remains local to the composer.`
+          ).join('\n')
+        )
+      await expect.poll(async () => (await geometry()).editor.overflow).toBeGreaterThan(0)
+      const grown = await geometry()
+      expect(grown.surface.height).toBeGreaterThan(resting.surface.height)
+      expect(grown.editor.height).toBeCloseTo(240, 0)
+      expect(grown.greeting.overflow).toBeGreaterThan(0)
+
+      // 620px puts the 520px stage below the 34rem centering query. The taller stages stay centered;
+      // each must budget the live composer rather than a second fixed height guess.
+      for (const height of [620, 700, 740, 800, 860]) {
+        await page.setViewportSize({ width: 1024, height })
+        await expect
+          .poll(async () => {
+            const current = await geometry()
+            const contained =
+              current.dock.top >= current.stage.top - 0.5 &&
+              current.dock.bottom <= current.stage.bottom + 0.5 &&
+              current.surface.bottom <= current.stage.bottom + 0.5
+            return contained && (height !== 620 || Math.abs(current.dock.bottom - current.stage.bottom) <= 1)
+          })
+          .toBe(true)
+        const current = await geometry()
+        expect(current.editor.height, `${height}px window keeps the editor cap`).toBeCloseTo(240, 0)
+        expect(current.dock.top, `${height}px window keeps the dock top in the stage`).toBeGreaterThanOrEqual(
+          current.stage.top - 0.5
+        )
+        expect(current.dock.bottom, `${height}px window keeps the dock in the stage`).toBeLessThanOrEqual(
+          current.stage.bottom + 0.5
+        )
+        expect(current.surface.bottom, `${height}px window keeps the card in the stage`).toBeLessThanOrEqual(
+          current.stage.bottom + 0.5
+        )
+        for (const [name, control] of Object.entries({ add: current.add, send: current.send })) {
+          expect(control.bottom, `${height}px window keeps ${name} in the stage`).toBeLessThanOrEqual(
+            current.stage.bottom + 0.5
+          )
+          expect(control.reachable, `${height}px window hit-tests ${name}`).toBe(true)
+        }
+        if (height === 620) {
+          expect(current.dock.bottom, 'short stage keeps bottom docking').toBeCloseTo(current.stage.bottom, 1)
+        }
+      }
+
+      await page.setViewportSize({ width: 1024, height: restingHeight })
+      await page.locator(EDITOR).fill('')
+      await expect
+        .poll(async () => {
+          const current = await geometry()
+          const dockCenter = (current.dock.top + current.dock.bottom) / 2
+          const expectedCenter = (current.stage.top + current.stage.bottom) / 2 - 15
+          return (
+            Math.abs(current.surface.height - resting.surface.height) <= 0.5 &&
+            current.greeting.overflow === 0 &&
+            Math.abs(dockCenter - expectedCenter) < 0.05
+          )
+        })
+        .toBe(true)
+      const returned = await geometry()
+      expect(returned.greeting.overflow).toBe(0)
+      expect((returned.dock.top + returned.dock.bottom) / 2).toBeCloseTo(
+        (returned.stage.top + returned.stage.bottom) / 2 - 15,
+        1
+      )
+    } finally {
+      await page.close()
+    }
+  })
+}
+
 test('Portal typography loads real faces and separates display, status, signal and raw weights', async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 840 }, reducedMotion: 'reduce' })
 

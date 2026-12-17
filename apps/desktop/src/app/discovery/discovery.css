@@ -972,14 +972,13 @@
   text-align: start;
 }
 
-/* The greeting shares the composer's absolute dock. Bound it to the landing's size container so
-   enlarged text and short stages scroll instead of pushing its top outside the overflow-hidden chat.
-   Seven rem leaves the composer, its dock padding, the greeting gap and the centred-dock offset clear;
-   the existing container query still chooses centred or bottom docking. Tab focus scrolls the cards
-   into view, while horizontal overflow stays clipped so the column cannot drift sideways. */
-:root[data-shell='portal'] [data-chat-landing='true'] .discovery-landing-greeting[data-moment] {
+/* The greeting is the landing dock's flexible child. When the actual composer and greeting exceed
+   the stage, this box shrinks and scrolls while the non-shrinking composer keeps its actions reachable.
+   Resting content keeps its natural height, so the existing centered composition does not change.
+   Tab focus scrolls the cards into view, while horizontal overflow stays clipped. */
+:root[data-shell='portal'] [data-chat-landing='true'] .discovery-landing-greeting {
+  flex: 0 1 auto;
   min-block-size: 0;
-  max-block-size: calc(100cqh - 7rem);
   overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;

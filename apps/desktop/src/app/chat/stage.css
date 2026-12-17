@@ -58,6 +58,23 @@
   width: calc(min(var(--portal-landing-composer-width), var(--portal-conversation-column)) + 10px);
 }
 
+/* The greeting and composer share one absolute flex dock. Give that dock the stage's real height
+   budget instead of guessing the composer's height in the greeting: the editor can grow to its own
+   cap, attachments and text presets can grow the card further, and short stages use the same bound.
+   The card keeps its measured size; the landing greeting is the shrinking, scrolling child. */
+:root[data-shell='portal']
+  [data-chat-landing='true']:where(:not([data-chat-empty-owned]))
+  [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out]) {
+  max-block-size: 100cqh;
+}
+
+:root[data-shell='portal']
+  [data-chat-landing='true']:where(:not([data-chat-empty-owned]))
+  [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out])
+  > [data-slot='composer-root'] {
+  flex-shrink: 0;
+}
+
 /* Figma centres the composer in the stage above a 30px bottom pad. A short
    pane, a software keyboard, or a `chat.empty` plugin rendering its own empty
    screen needs the ordinary bottom dock so the composer never floats on top of it.
@@ -70,6 +87,7 @@
     [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out]) {
     top: calc(50% - 0.9375rem);
     bottom: auto;
+    max-block-size: calc(100cqh - 1.875rem);
     translate: -50% -50%;
     padding-block: 0;
   }

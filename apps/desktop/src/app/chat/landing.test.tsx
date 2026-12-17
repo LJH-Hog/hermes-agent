@@ -92,10 +92,18 @@ it('widens only the landing composer enough for three prompt columns above 48rem
   expect(DISCOVERY_CSS).toContain('@container discovery-landing (max-width: 48rem)')
 })
 
-it('lets the expanded greeting scroll within the stage above the composer dock', () => {
-  expect(DISCOVERY_CSS).toMatch(
-    /\[data-chat-landing='true'\]\s+\.discovery-landing-greeting\[data-moment\]\s*\{[^}]*min-block-size:\s*0;[^}]*max-block-size:\s*calc\(100cqh - 7rem\);[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior:\s*contain;/
+it('bounds the landing dock and shrinks every greeting, never the composer', () => {
+  expect(STAGE_CSS).toMatch(
+    /\[data-chat-landing='true'\]:where\(:not\(\[data-chat-empty-owned\]\)\)\s*\n\s*\[data-slot='composer-dock'\][^,{]*\{\s*max-block-size:\s*100cqh;/
   )
+  expect(STAGE_CSS).toContain('max-block-size: calc(100cqh - 1.875rem);')
+  expect(STAGE_CSS).toMatch(
+    /\[data-slot='composer-dock'\][^,{]*>\s*\[data-slot='composer-root'\][^,{]*\{\s*flex-shrink:\s*0;/
+  )
+  expect(DISCOVERY_CSS).toMatch(
+    /\[data-chat-landing='true'\]\s+\.discovery-landing-greeting\s*\{[^}]*flex:\s*0 1 auto;[^}]*min-block-size:\s*0;[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior:\s*contain;/
+  )
+  expect(DISCOVERY_CSS).not.toContain('max-block-size: calc(100cqh - 7rem);')
 })
 
 it('lays nothing on the landing in the classic shell', () => {
