@@ -16,7 +16,7 @@
 - Worktree: `/Users/lukashogberg/hermes-agent-desktop-ui`; branch: `feat/desktop-professional-ui`.
 - Use only semantic `var(--portal-*)`, `var(--ui-*)`, and existing theme variables. No hardcoded palette or new fonts.
 - Preserve every destination, notification count, tab action, model/effort/voice control, Enter/Shift+Enter behavior, and keyboard flow.
-- Suggestions insert into and focus the addressed composer; they never auto-submit.
+- Suggestions insert into and focus the addressed composer; they never auto-submit. They reuse the existing static, localized composer snippets and do not revive `$starterIdeas`, its retirement lifecycle, or backend-driven recommendations.
 - Keep the first-time check-in and sign-up behavior. Do not change `shouldShowIntro` or loading/retry behavior.
 - Do not fix the sidebar width: the user's resizable and collapsible rail remains authoritative.
 - Test with disposable fixtures only. Never type into the user's live chats.
@@ -100,10 +100,10 @@ Add scoped `.discovery-landing-prompts` rules:
 **Step 6: Run tests to verify pass**
 
 ```bash
-$PNPM -C apps/desktop exec vitest run --project ui src/app/discovery/first-time.test.tsx src/app/chat/landing.test.tsx src/app/chat/composer/context-menu.test.tsx
+$PNPM -C apps/desktop exec vitest run --project ui src/app/discovery/first-time.test.tsx src/app/chat/landing.test.tsx
 ```
 
-Expected: PASS. If the final context-menu test path differs, run its discovered exact path and record it.
+Expected: PASS. The shared snippet catalog is also covered through the existing context-menu import and the new landing interaction assertions.
 
 **Step 7: Commit**
 
@@ -195,9 +195,13 @@ git commit -m "feat(desktop): refine chat shell and composer hierarchy"
 **Files:**
 - Modify: `apps/desktop/src/app/shell/approval-mode-menu.tsx`
 - Modify: `apps/desktop/src/app/shell/system-resources-statusbar.tsx`
+- Modify: `apps/desktop/src/app/redesign/portal-status-bar.tsx`
+- Modify: `apps/desktop/src/app/redesign/portal-status-bar-copy.ts`
 - Modify: `apps/desktop/src/app/redesign/portal-status-bar.css`
-- Test: `apps/desktop/src/app/shell/approval-mode-menu.test.tsx` (or exact discovered test path)
-- Test: `apps/desktop/src/app/shell/system-resources-statusbar.test.tsx` (or exact discovered test path)
+- Test: `apps/desktop/src/app/redesign/portal-status-bar.test.tsx`
+- Test: `apps/desktop/e2e/core/statusbar-viewport.spec.ts`
+- Test: `apps/desktop/src/app/shell/approval-mode-menu.test.tsx`
+- Test: `apps/desktop/src/app/shell/system-resources-statusbar.test.tsx`
 
 **Step 1: Write failing copy/format tests**
 
@@ -206,6 +210,7 @@ Assert:
 - Manual/smart/unread/per-profile states retain their existing meaning and accessible titles.
 - With no GPU, RAM label is `RAM 75 / 128 GB` for the corresponding byte values. GPU/VRAM labels use the same readable number/unit convention.
 - Polling cadence, hide defaults, visibility pause, and menu content are unchanged.
+- Populated status chips at 640, 768, and 1024px have an explicit reachable overflow path; trailing update/version pills and the bar toggle never enter the clipped/scrollable leading region. Existing drag/keyboard reorder behavior still works.
 
 **Step 2: Run focused tests to verify failure**
 
@@ -232,21 +237,28 @@ In `system-resources-statusbar.tsx`, keep `gbLong` for the panel and introduce a
 
 No live region or polling changes.
 
-**Step 4: Refine the Portal status surface**
+**Step 4: Fix status overflow, then refine the Portal status surface**
 
-In `portal-status-bar.css`:
-- Use a 32px rhythm, subtle top separator, existing app/sidebar surface, and readable 11–12px text with tabular numerals.
+First fix the audited information-loss defect, not just its appearance:
+- In `PortalStatusBarItems`, put the sortable leading chips in a dedicated `data-slot="portal-status-bar-scroll"` region with `tabIndex={0}` and a new localized accessible label in `portal-status-bar-copy.ts` (all bundled locales).
+- Render trailing update/version chips in a separate fixed `data-slot="portal-status-bar-trailing"` sibling. They must not participate in horizontal scrolling and must stay visible beside the toggle.
+- The leading region uses `overflow-x:auto`, `min-width:0`, hidden visual scrollbars, and a token-based overflow fade/affordance. Native trackpad, Shift+wheel, keyboard scrolling, and tab-focus scrolling must reach every chip; do not use `justify-content:flex-end` inside the scrollable content because it can strand left-overflow content.
+- Keep the `DndContext`, chip IDs, order, right-click menus, and System popover fallback unchanged. At phone/short-viewport widths the existing `BAR_HIDDEN_QUERY` behavior remains authoritative.
+
+Then refine `portal-status-bar.css`:
+- Use a 32px rhythm, subtle separators, existing app/sidebar surfaces, and readable 11–12px text with tabular numerals.
 - Keep only real buttons interactive; preserve drag handles, menus, update/version pills, plugin contributions, hidden-item preferences, and the open/close toggle.
-- Compact informational version first at narrow widths; never remove the approval or other interactive controls.
-- Do not use warning color merely for approval `off`; its current neutral treatment remains unless semantics already specify otherwise.
+- Do not use warning color merely to make approval `off` visually interesting; preserve the existing semantic attention treatment because off bypasses approval prompts.
+
+Extend `statusbar-viewport.spec.ts` to assert scrollability and fixed trailing controls at 640/768/1024px rather than merely checking DOM presence.
 
 **Step 5: Run tests and commit**
 
 ```bash
-$PNPM -C apps/desktop exec vitest run --project ui src/app/shell/approval-mode-menu.test.tsx src/app/shell/system-resources-statusbar.test.tsx
+$PNPM -C apps/desktop exec vitest run --project ui src/app/redesign/portal-status-bar.test.tsx src/app/shell/approval-mode-menu.test.tsx src/app/shell/system-resources-statusbar.test.tsx
 
-git add apps/desktop/src/app/shell/approval-mode-menu.tsx apps/desktop/src/app/shell/system-resources-statusbar.tsx apps/desktop/src/app/redesign/portal-status-bar.css apps/desktop/src/app/shell/*statusbar*.test.tsx apps/desktop/src/app/shell/approval-mode-menu.test.tsx
-git commit -m "feat(desktop): clarify status bar readouts"
+git add apps/desktop/src/app/shell/approval-mode-menu.tsx apps/desktop/src/app/shell/system-resources-statusbar.tsx apps/desktop/src/app/redesign/portal-status-bar.tsx apps/desktop/src/app/redesign/portal-status-bar-copy.ts apps/desktop/src/app/redesign/portal-status-bar.css apps/desktop/src/app/redesign/portal-status-bar.test.tsx apps/desktop/e2e/core/statusbar-viewport.spec.ts apps/desktop/src/app/shell/approval-mode-menu.test.tsx apps/desktop/src/app/shell/system-resources-statusbar.test.tsx
+git commit -m "feat(desktop): clarify status readouts and overflow"
 ```
 
 ### Task 4: Integrated visual and behavior gate
