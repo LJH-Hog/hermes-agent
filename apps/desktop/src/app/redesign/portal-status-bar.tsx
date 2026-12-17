@@ -302,6 +302,37 @@ function syncOverflowAffordance(element: HTMLDivElement): void {
   element.tabIndex = maximum > 0 ? 0 : -1
 }
 
+/** Reveal a focused chip through this scrollport only. Native nearest alignment honours the
+ *  scrollport's padding, which can leave a chip wider than the viewport partially clipped. Align the
+ *  clipped physical edge instead; with modern RTL's negative scrollLeft the same delta moves the
+ *  content in the required physical direction. */
+function revealFocusedChip(region: HTMLDivElement, target: HTMLElement): void {
+  const chip = target.closest<HTMLElement>('[data-slot="portal-status-bar-chip"]')
+
+  if (!chip || !region.contains(chip)) {
+    return
+  }
+
+  const regionRect = region.getBoundingClientRect()
+  const chipRect = chip.getBoundingClientRect()
+  const visibleWidth = Math.min(chipRect.right, regionRect.right) - Math.max(chipRect.left, regionRect.left)
+
+  // In particular, a wide chip already exposing a full scrollport must not flip between its ends
+  // when focus moves from its sortable wrapper to the button inside it.
+  if (visibleWidth >= regionRect.width) {
+    return
+  }
+
+  const delta =
+    chipRect.left < regionRect.left
+      ? chipRect.left - regionRect.left
+      : chipRect.right > regionRect.right
+        ? chipRect.right - regionRect.right
+        : 0
+
+  region.scrollLeft += delta
+}
+
 const LINE_HEIGHT_PX = 16
 
 /** Horizontal equivalent of use-wheel-handoff's line/page normalization. */
@@ -479,7 +510,7 @@ export function PortalStatusBarItems(props: { contributed: ReadonlySet<string>; 
               event.target !== event.currentTarget &&
               event.currentTarget.contains(event.target)
             ) {
-              event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+              revealFocusedChip(event.currentTarget, event.target)
             }
           }}
           onScroll={event => syncOverflowAffordance(event.currentTarget)}

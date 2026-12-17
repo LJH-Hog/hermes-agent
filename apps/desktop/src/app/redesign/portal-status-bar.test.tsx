@@ -516,6 +516,33 @@ describe('reordering the redesign’s status bar', () => {
     expect(scroll.tabIndex).toBe(-1)
   })
 
+  it.each([
+    ['ltr', 1868],
+    ['rtl', -1868]
+  ])('exposes a full scrollport of a wide focused chip in %s', (direction, initialScrollLeft) => {
+    renderBar()
+
+    const scroll = screen.getByRole('region', { name: SCROLL_LABELS.en })
+    const workspace = chip('workspace-cwd')
+    const rect = (x: number, width: number) =>
+      ({ bottom: 32, height: 32, left: x, right: x + width, toJSON: () => ({}), top: 0, width, x, y: 0 }) as DOMRect
+
+    scroll.style.direction = direction
+    Object.defineProperty(scroll, 'scrollLeft', { configurable: true, value: initialScrollLeft, writable: true })
+    // The Linux 640px Chromium failure: nearest alignment stops at the 12px scroll padding, leaving
+    // only 164px of this 208px chip inside the 176px scrollport.
+    vi.spyOn(scroll, 'getBoundingClientRect').mockReturnValue(rect(86, 176))
+    const chipRect = vi.spyOn(workspace, 'getBoundingClientRect').mockReturnValue(rect(98, 208))
+
+    fireEvent.focus(workspace)
+
+    expect(scroll.scrollLeft).toBe(initialScrollLeft + 44)
+
+    chipRect.mockReturnValue(rect(54, 208))
+    fireEvent.focus(workspace.querySelector('button')!)
+    expect(scroll.scrollLeft).toBe(initialScrollLeft + 44)
+  })
+
   it('normalizes Shift+wheel lines and pages, including RTL', () => {
     renderBar()
 
@@ -715,6 +742,8 @@ describe('reordering the redesign’s status bar', () => {
   it('does not scroll the chip row for focus inside a portalled dropdown', async () => {
     renderBar(MENU_CHIPS)
 
+    const scroll = screen.getByRole('region', { name: SCROLL_LABELS.en })
+    Object.defineProperty(scroll, 'scrollLeft', { configurable: true, value: 40, writable: true })
     const trigger = menuTrigger('workspace-cwd')
     press(trigger, 'pointerDown', 25)
     press(trigger, 'pointerUp', 25)
@@ -724,12 +753,7 @@ describe('reordering the redesign’s status bar', () => {
     option.scrollIntoView = menuScroll
     fireEvent.focus(option)
     expect(menuScroll).not.toHaveBeenCalled()
-
-    const workspace = chip('workspace-cwd')
-    const chipScroll = vi.fn()
-    workspace.scrollIntoView = chipScroll
-    fireEvent.focus(workspace)
-    expect(chipScroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
+    expect(scroll.scrollLeft).toBe(40)
   })
 
   it('keeps the browser from claiming a touch press on a chip, so a finger can drag it', async () => {
