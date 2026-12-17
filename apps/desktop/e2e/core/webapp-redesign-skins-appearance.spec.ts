@@ -49,7 +49,9 @@ async function meanRgbOfClip(page: Page, clip: { x: number; y: number; width: nu
 async function readSplitPaneAudit(page: Page) {
   return page.evaluate(() => {
     const rootStyle = getComputedStyle(window.document.documentElement)
-    const groups = [...window.document.querySelectorAll<HTMLElement>('[data-tree-group][data-zone-pane]:not([data-pane-host])')]
+    const groups = [
+      ...window.document.querySelectorAll<HTMLElement>('[data-tree-group][data-zone-pane]:not([data-pane-host])')
+    ]
     const chatGroups = groups
       .filter(group => Boolean(group.querySelector('[data-chat-surface]')))
       .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
@@ -123,7 +125,9 @@ async function readPortalComposerMetrics(page: Page) {
 /** Paint-frame geometry, including the typing/settling window where attribute-only checks were vacuous. */
 async function samplePortalComposerGeometry(page: Page, durationMs = 300) {
   return page.evaluate(async duration => {
-    const body = window.document.querySelector<HTMLElement>('[data-portal-composer] [data-slot="portal-composer-body"]')!
+    const body = window.document.querySelector<HTMLElement>(
+      '[data-portal-composer] [data-slot="portal-composer-body"]'
+    )!
     const root = body.closest<HTMLElement>('[data-portal-composer]')!
     const surface = root.querySelector<HTMLElement>('[data-slot="composer-surface"]')!
     const input = root.querySelector<HTMLElement>('[data-slot="composer-rich-input"]')!
@@ -169,11 +173,17 @@ async function openVerticalSplitBelow(page: Page) {
 
   const downItem = page.getByRole('menuitem', { name: 'Down', exact: true })
   await expect(downItem).toBeVisible({ timeout: 10_000 })
-  await downItem.click()
+  // Moving the pointer from the trigger to Radix's floating submenu can detach
+  // the item while Playwright is clicking it. Select the same visible item by
+  // keyboard so the pointer stays on the open trigger.
+  await downItem.press('Enter')
 
-  await expect(page.locator('[data-tree-group][data-zone-pane]:not([data-pane-host]) [data-chat-surface]')).toHaveCount(2, {
-    timeout: 30_000
-  })
+  await expect(page.locator('[data-tree-group][data-zone-pane]:not([data-pane-host]) [data-chat-surface]')).toHaveCount(
+    2,
+    {
+      timeout: 30_000
+    }
+  )
 }
 
 async function openFilesSidePanel(page: Page) {
@@ -246,10 +256,9 @@ test('Portal custom skin keeps split-pane backdrops uniform, scales composer tex
     )
     await expect(bottomInput).toBeVisible({ timeout: 15_000 })
     await bottomInput.click()
-    await expect(page.locator('[data-tree-group][data-zone-pane][data-window-top] [data-chat-surface]')).toHaveAttribute(
-      'data-chat-unfocused',
-      ''
-    )
+    await expect(
+      page.locator('[data-tree-group][data-zone-pane][data-window-top] [data-chat-surface]')
+    ).toHaveAttribute('data-chat-unfocused', '')
 
     const audit = await readSplitPaneAudit(page)
 
@@ -260,10 +269,7 @@ test('Portal custom skin keeps split-pane backdrops uniform, scales composer tex
     expect(audit.stageNoise).not.toContain('portal-noise')
     expect(audit.panes).toHaveLength(2)
 
-    const [topPane, bottomPane] = audit.panes as [
-      (typeof audit.panes)[number],
-      (typeof audit.panes)[number]
-    ]
+    const [topPane, bottomPane] = audit.panes as [(typeof audit.panes)[number], (typeof audit.panes)[number]]
 
     expect(topPane.hasWindowTop).toBe(true)
     expect(bottomPane.hasWindowTop).toBe(false)
@@ -312,7 +318,9 @@ test('Portal custom skin keeps split-pane backdrops uniform, scales composer tex
 
     await expect
       .poll(() =>
-        page.evaluate(() => getComputedStyle(window.document.documentElement).getPropertyValue('--chat-text-scale').trim())
+        page.evaluate(() =>
+          getComputedStyle(window.document.documentElement).getPropertyValue('--chat-text-scale').trim()
+        )
       )
       .toBe('1.25')
 
