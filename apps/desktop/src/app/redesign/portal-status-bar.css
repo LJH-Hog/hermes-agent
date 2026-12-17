@@ -2,6 +2,15 @@
    1264:40699): the chat's readouts as chips in the floor under the workspace frame, ending at the
    frame's end, with the toggle that collapses them. Collapsed, the frame takes the floor back and
    the toggle floats in its end corner. Over the route pages (z-50), under menus opened after it. */
+/* A quiet 32px row leaves readable targets without turning the floor into another toolbar. Keep the
+   frame's reserved floor in the same token rhythm (touch raises it again in the media rule below). */
+:root[data-shell='portal'] {
+  --portal-status-bar-height: calc(4 * var(--portal-space-tight));
+  --portal-status-bar-open-inset: calc(
+    var(--portal-status-bar-height) + var(--portal-status-bar-floor) + var(--portal-space-tight)
+  );
+}
+
 :root[data-shell='portal'] [data-slot='portal-status-bar'] {
   position: fixed;
   z-index: var(--portal-layer-status-bar);
@@ -75,12 +84,90 @@
 
 :root[data-shell='portal'] [data-slot='portal-status-bar-items'] {
   display: flex;
+  flex: 1 1 auto;
   min-width: 0;
   height: 100%;
   align-items: center;
   justify-content: flex-end;
   gap: var(--portal-status-bar-gap);
-  overflow-x: clip;
+}
+
+/* Leading readouts get a real native scroller. The content always starts at the inline start: end
+   justification can strand left overflow where no scroll gesture or Tab focus can recover it. */
+:root[data-shell='portal'] [data-slot='portal-status-bar-scroll'] {
+  --portal-status-bar-mask-left: var(--portal-raw-black);
+  --portal-status-bar-mask-right: var(--portal-raw-black);
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--portal-space-compact);
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to right,
+    var(--portal-status-bar-mask-left),
+    var(--portal-raw-black) var(--portal-space-compact),
+    var(--portal-raw-black) calc(100% - var(--portal-space-compact)),
+    var(--portal-status-bar-mask-right)
+  );
+}
+
+:root[data-shell='portal'] [data-slot='portal-status-bar-scroll']::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+:root[data-shell='portal'] [data-slot='portal-status-bar-scroll']:focus-visible {
+  outline: var(--portal-focus-ring-width) solid var(--portal-focus-ring-color);
+  outline-offset: var(--portal-focus-ring-inset);
+}
+
+:root[data-shell='portal'] [data-slot='portal-status-bar-scroll-content'] {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--portal-status-bar-gap);
+}
+
+:root[data-shell='portal'] [data-slot='portal-status-bar-scroll'][data-overflow-start='true'] {
+  --portal-status-bar-mask-left: transparent;
+}
+
+:root[data-shell='portal'] [data-slot='portal-status-bar-scroll'][data-overflow-end='true'] {
+  --portal-status-bar-mask-right: transparent;
+}
+
+:root[data-shell='portal'] [data-slot='portal-status-bar-scroll']:dir(rtl)[data-overflow-start='true'] {
+  --portal-status-bar-mask-left: var(--portal-raw-black);
+  --portal-status-bar-mask-right: transparent;
+}
+
+:root[data-shell='portal'] [data-slot='portal-status-bar-scroll']:dir(rtl)[data-overflow-end='true'] {
+  --portal-status-bar-mask-left: transparent;
+  --portal-status-bar-mask-right: var(--portal-raw-black);
+}
+
+/* Update pills never enter the leading overflow. Their semantic rule separates the fixed cluster
+   without introducing another boxed surface. */
+:root[data-shell='portal'] [data-slot='portal-status-bar-trailing'] {
+  display: flex;
+  flex: none;
+  height: 100%;
+  align-items: center;
+  gap: var(--portal-status-bar-gap);
+  border-inline-start: 1px solid var(--portal-stroke-control);
+  padding-inline-start: var(--portal-space-tight);
+}
+
+:root[data-shell='portal'] [data-slot='portal-status-bar-trailing']:empty {
+  display: none;
 }
 
 /* Every item sits in its own box on the bar (portal-status-bar.tsx): the box is what a drag moves
@@ -94,7 +181,7 @@
   touch-action: none;
 }
 
-/* Inset: the strip clips on x (`overflow-x: clip` above), so an outset ring would lose its sides. */
+/* Inset: the native scrollport clips on x, so an outset ring would lose its sides at overflow edges. */
 :root[data-shell='portal'] [data-slot='portal-status-bar-chip']:focus-visible {
   outline: var(--portal-focus-ring-width) solid var(--portal-focus-ring-color);
   outline-offset: var(--portal-focus-ring-inset);
@@ -120,7 +207,14 @@
   color: var(--portal-text-primary);
   font-family: var(--portal-font-signal);
   font-size: var(--portal-type-micro-size);
+  font-variant-numeric: tabular-nums;
   font-weight: var(--portal-weight-display);
+}
+
+/* Details are values inside the same readout, not secondary chrome. Inheriting keeps ordinary chips
+   on primary ink and preserves the approval-off attention color on its current value. */
+:root[data-shell='portal'] [data-slot='portal-status-bar-chip'] [data-slot='statusbar-item-detail'] {
+  color: inherit;
 }
 
 /* A version pill with an update waiting carries the classic bar's `text-primary` signal: it keeps

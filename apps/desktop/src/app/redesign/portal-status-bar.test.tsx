@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { STATUSBAR_WAITING, type StatusbarItem } from '@/app/shell/statusbar-controls'
+import type { BundledLocale } from '@/i18n/types'
 import { $browserShortViewport, $virtualKeyboardOpen } from '@/lib/browser-viewport'
 import { ESCAPE_PRIORITY, isTopEscapeLayer } from '@/lib/escape-layers'
 import { setInterfaceMode } from '@/store/interface-mode'
@@ -21,6 +22,7 @@ import {
   statusBarItems,
   systemStatusItems
 } from './portal-status-bar'
+import { portalStatusBarCopy } from './portal-status-bar-copy'
 
 const item = (id: string, extra: Partial<StatusbarItem> = {}): StatusbarItem => ({ id, label: id, ...extra })
 
@@ -41,6 +43,26 @@ const BAR = [
 const PLUGINS = new Set(['some-plugin:item'])
 
 const ids = (items: readonly StatusbarItem[]) => items.map(entry => entry.id)
+
+const SCROLL_LABELS = {
+  en: 'Scrollable status items',
+  fr: 'Éléments d’état défilants',
+  de: 'Scrollbare Statuselemente',
+  es: 'Elementos de estado desplazables',
+  ja: 'スクロール可能なステータス項目',
+  zh: '可滚动的状态项目',
+  'zh-hant': '可捲動的狀態項目',
+  ru: 'Прокручиваемые элементы состояния',
+  ar: 'عناصر الحالة القابلة للتمرير'
+} satisfies Record<BundledLocale, string>
+
+describe('status bar localization', () => {
+  it('names the scroll region in every bundled locale', () => {
+    for (const [locale, label] of Object.entries(SCROLL_LABELS) as [BundledLocale, string][]) {
+      expect(portalStatusBarCopy(locale).scrollableItems).toBe(label)
+    }
+  })
+})
 
 describe('the redesign’s split of the statusbar', () => {
   it('puts the chat’s readouts on the bar, workspace first, then plugins’, update pill last, without waiting or hidden ones', () => {
@@ -352,6 +374,7 @@ describe('reordering the redesign’s status bar', () => {
   })
 
   beforeEach(() => {
+    stubResizeObserver()
     $shellChoice.set(true)
     setInterfaceMode('advanced')
     setPortalStatusBarOpen(true)
@@ -415,6 +438,131 @@ describe('reordering the redesign’s status bar', () => {
     renderBar()
 
     expect(chipOrder()).toEqual(['approval-mode', 'workspace-cwd', 'cache-hit-rate', 'version-client'])
+  })
+
+  it('keeps leading chips in a labelled native scroll region and trailing controls outside it', () => {
+    renderBar()
+
+    const scroll = screen.getByRole('region', { name: SCROLL_LABELS.en })
+    const trailing = root.querySelector<HTMLElement>('[data-slot="portal-status-bar-trailing"]')!
+    const items = root.querySelector<HTMLElement>('[data-slot="portal-status-bar-items"]')!
+    const toggle = screen.getByRole('button', { name: 'Collapse status bar' })
+
+    expect(scroll.dataset.slot).toBe('portal-status-bar-scroll')
+    expect(scroll.tabIndex).toBe(-1)
+    expect(within(scroll).getByText('workspace-cwd')).toBeTruthy()
+    expect(within(scroll).queryByText('version-client')).toBeNull()
+    expect(trailing.contains(chip('version-client'))).toBe(true)
+    expect(items.contains(toggle)).toBe(false)
+
+    Object.defineProperties(scroll, {
+      clientWidth: { configurable: true, value: 120 },
+      scrollLeft: { configurable: true, value: 0, writable: true },
+      scrollWidth: { configurable: true, value: 420 }
+    })
+    fireEvent.scroll(scroll)
+    expect(scroll.tabIndex).toBe(0)
+    expect(scroll.dataset.overflowStart).toBe('false')
+    expect(scroll.dataset.overflowEnd).toBe('true')
+
+    scroll.scrollLeft = 300
+    fireEvent.scroll(scroll)
+    expect(scroll.dataset.overflowStart).toBe('true')
+    expect(scroll.dataset.overflowEnd).toBe('false')
+  })
+
+  it('keeps an empty leading region out of the tab order', () => {
+    $statusbarHiddenIds.set(['workspace-cwd', 'cache-hit-rate', 'approval-mode'])
+    renderBar()
+
+    const scroll = screen.getByRole('region', { name: SCROLL_LABELS.en })
+    expect(scroll.querySelector('[data-slot="portal-status-bar-chip"]')).toBeNull()
+    expect(scroll.tabIndex).toBe(-1)
+  })
+
+  it('reacts to ResizeObserver by adding a tab stop only for real overflow', () => {
+    let resize: () => void = () => {}
+
+    class TestResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resize = () => callback([], this as unknown as ResizeObserver)
+      }
+
+      disconnect() {}
+      observe() {}
+      unobserve() {}
+    }
+
+    vi.stubGlobal('ResizeObserver', TestResizeObserver)
+    renderBar()
+
+    const scroll = screen.getByRole('region', { name: SCROLL_LABELS.en })
+    let contentWidth = 120
+    Object.defineProperties(scroll, {
+      clientWidth: { configurable: true, value: 120 },
+      scrollLeft: { configurable: true, value: 0, writable: true },
+      scrollWidth: { configurable: true, get: () => contentWidth }
+    })
+
+    act(() => resize())
+    expect(scroll.tabIndex).toBe(-1)
+
+    contentWidth = 420
+    act(() => resize())
+    expect(scroll.tabIndex).toBe(0)
+
+    contentWidth = 120
+    act(() => resize())
+    expect(scroll.tabIndex).toBe(-1)
+  })
+
+  it.each([
+    ['ltr', 1868],
+    ['rtl', -1868]
+  ])('exposes a full scrollport of a wide focused chip in %s', (direction, initialScrollLeft) => {
+    renderBar()
+
+    const scroll = screen.getByRole('region', { name: SCROLL_LABELS.en })
+    const workspace = chip('workspace-cwd')
+    const rect = (x: number, width: number) =>
+      ({ bottom: 32, height: 32, left: x, right: x + width, toJSON: () => ({}), top: 0, width, x, y: 0 }) as DOMRect
+
+    scroll.style.direction = direction
+    Object.defineProperty(scroll, 'scrollLeft', { configurable: true, value: initialScrollLeft, writable: true })
+    // The Linux 640px Chromium failure: nearest alignment stops at the 12px scroll padding, leaving
+    // only 164px of this 208px chip inside the 176px scrollport.
+    vi.spyOn(scroll, 'getBoundingClientRect').mockReturnValue(rect(86, 176))
+    const chipRect = vi.spyOn(workspace, 'getBoundingClientRect').mockReturnValue(rect(98, 208))
+
+    fireEvent.focus(workspace)
+
+    expect(scroll.scrollLeft).toBe(initialScrollLeft + 44)
+
+    chipRect.mockReturnValue(rect(54, 208))
+    fireEvent.focus(workspace.querySelector('button')!)
+    expect(scroll.scrollLeft).toBe(initialScrollLeft + 44)
+  })
+
+  it('normalizes Shift+wheel lines and pages, including RTL', () => {
+    renderBar()
+
+    const scroll = screen.getByRole('region', { name: SCROLL_LABELS.en })
+    Object.defineProperties(scroll, {
+      clientWidth: { configurable: true, value: 120 },
+      scrollLeft: { configurable: true, value: 0, writable: true },
+      scrollWidth: { configurable: true, value: 420 }
+    })
+
+    fireEvent.wheel(scroll, { deltaMode: 1, deltaY: 2, shiftKey: true })
+    expect(scroll.scrollLeft).toBe(32)
+
+    fireEvent.wheel(scroll, { deltaMode: 2, deltaY: 1, shiftKey: true })
+    expect(scroll.scrollLeft).toBe(152)
+
+    scroll.style.direction = 'rtl'
+    scroll.scrollLeft = 0
+    fireEvent.wheel(scroll, { deltaMode: 1, deltaY: 2, shiftKey: true })
+    expect(scroll.scrollLeft).toBe(-32)
   })
 
   it('moves a chip with the keyboard and remembers it', async () => {
@@ -591,6 +739,23 @@ describe('reordering the redesign’s status bar', () => {
     expect($statusbarOrder.get()).toEqual([])
   })
 
+  it('does not scroll the chip row for focus inside a portalled dropdown', async () => {
+    renderBar(MENU_CHIPS)
+
+    const scroll = screen.getByRole('region', { name: SCROLL_LABELS.en })
+    Object.defineProperty(scroll, 'scrollLeft', { configurable: true, value: 40, writable: true })
+    const trigger = menuTrigger('workspace-cwd')
+    press(trigger, 'pointerDown', 25)
+    press(trigger, 'pointerUp', 25)
+
+    const option = await screen.findByRole('menuitem', { name: 'Other project' })
+    const menuScroll = vi.fn()
+    option.scrollIntoView = menuScroll
+    fireEvent.focus(option)
+    expect(menuScroll).not.toHaveBeenCalled()
+    expect(scroll.scrollLeft).toBe(40)
+  })
+
   it('keeps the browser from claiming a touch press on a chip, so a finger can drag it', async () => {
     const css = readFileSync(resolve(process.cwd(), 'src/app/redesign/portal-status-bar.css'), 'utf8')
     const chipRule = css.match(/\[data-slot='portal-status-bar-chip'\]\s*\{([^}]*)\}/)?.[1] ?? ''
@@ -624,8 +789,11 @@ describe('reordering the redesign’s status bar', () => {
     renderBar(MENU_CHIPS)
 
     const trigger = menuTrigger('workspace-cwd')
-    const finger = (target: Element | Document, type: 'pointerDown' | 'pointerUp' | 'pointerCancel', pointerId: number) =>
-      fireEvent[type](target, { button: 0, isPrimary: pointerId === 1, pointerId, pointerType: 'touch' })
+    const finger = (
+      target: Element | Document,
+      type: 'pointerDown' | 'pointerUp' | 'pointerCancel',
+      pointerId: number
+    ) => fireEvent[type](target, { button: 0, isPrimary: pointerId === 1, pointerId, pointerType: 'touch' })
 
     // A second finger lifting does not count as the first one's release.
     finger(trigger, 'pointerDown', 1)

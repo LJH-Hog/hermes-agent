@@ -199,14 +199,18 @@ export function StatusbarControls({ className, leftItems = [], items = [], sideb
 /** Expand compact readouts into labelled rows without changing their actions. */
 function sidebarStatusItem(item: StatusbarItem): StatusbarItem {
   const name = item.toggleLabel ?? item.title
+  // A compact label + detail already carries a category and its current value. The expanded row
+  // shows the friendly category once and consumes the detail as that value, never as a third span.
+  const value = item.detail ?? item.label
 
   return {
     ...item,
     className: cn(item.className, '!w-full !justify-start !px-2'),
+    detail: name ? undefined : item.detail,
     label: name ? (
       <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
         <span className="truncate">{name}</span>
-        {item.label && item.label !== name && <span className="truncate text-(--ui-text-tertiary)">{item.label}</span>}
+        {value != null && value !== name && <span className="truncate text-(--ui-text-tertiary)">{value}</span>}
       </span>
     ) : item.label
   }
@@ -423,7 +427,11 @@ export const StatusbarItemView = memo(function StatusbarItemView({
     <>
       {item.icon}
       {item.label && <span className="truncate">{item.label}</span>}
-      {item.detail && <span className="truncate text-muted-foreground/80">{item.detail}</span>}
+      {item.detail && (
+        <span className="truncate text-muted-foreground/80" data-slot="statusbar-item-detail">
+          {item.detail}
+        </span>
+      )}
     </>
   )
 

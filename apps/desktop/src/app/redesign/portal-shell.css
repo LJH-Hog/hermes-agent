@@ -40,11 +40,18 @@
   overflow: clip;
 }
 
-/* A zone's header is the 48px chat bar or a tab row; the zone itself paints the panel surface. */
+/* A zone's header is the 48px chat bar or a 52px tab strip; the zone paints the panel surface. */
 :root[data-shell='portal'] [data-tree-group] > [data-panel-header] {
   gap: 0.25rem;
   padding-inline: 0.5rem;
   background-color: transparent;
+}
+
+/* PaneShell supplies the legacy 48px inline height; Portal's tab strip owns a 52px rhythm. */
+:root[data-shell='portal'] [data-tree-group] > [data-panel-header]:has(> [data-zone-tabstrip]) {
+  block-size: 3.25rem !important;
+  min-block-size: 3.25rem;
+  flex-shrink: 0;
 }
 
 /* 1px tab-bar bottom divider (Figma 2366:20737). */
@@ -333,8 +340,8 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   min-inline-size: 0;
   padding-block-start: 1.25rem;
 }
-/* Global nav header (HADESK-265 §2 / HADESK-326 §5): the 28px wing badge stays on the icon column
-   (x=40 collapsed, x=28 expanded) while the 20/32 wordmark and 28px Search fade in over progress. */
+/* Global nav header: a 24px wing mark stays on the icon column while the 18px neutral wordmark
+   and 28px Search fade in over progress. */
 :root[data-shell='portal'] .portal-nav-header {
   position: relative;
   display: flex;
@@ -342,10 +349,10 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   flex-shrink: 0;
   align-items: center;
   justify-content: flex-start;
-  gap: calc(0.5rem * var(--nav-p));
+  gap: calc(0.375rem * var(--nav-p));
   margin-bottom: 0.5rem;
   padding-inline: 0;
-  padding-inline-start: calc(1.125rem - 0.75rem * var(--nav-p));
+  padding-inline-start: calc(1rem - 0.75rem * var(--nav-p));
   -webkit-app-region: no-drag;
 }
 :root[data-shell='portal'] [data-collapsed='true'] .portal-nav-header {
@@ -355,8 +362,8 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
 :root[data-shell='portal'] .portal-nav-wing-badge {
   position: relative;
   display: inline-block;
-  width: 1.25rem;
-  height: 1.75rem;
+  width: 1.5rem;
+  height: 1.5rem;
   flex-shrink: 0;
   overflow: hidden;
   border-radius: var(--portal-radius-chip);
@@ -388,9 +395,7 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
 
 :root[data-shell='portal'] .portal-nav-wing-glyph {
   position: absolute;
-  /* Figma 2676:31924: 12×24 Hermes wing centred cleanly inside the 20×28 blue badge.
-     catalog-wing-retro.svg carries intrinsic 78.1×156.92 with no viewBox, so scale(0.155)
-     maps it to 12.1×24.3px without mask-size clipping or edge cropping. */
+  /* Keep the original wing proportions inside the 24×24 badge without cropping its rotated edge. */
   top: 50%;
   left: 50%;
   width: 78.1px;
@@ -400,7 +405,7 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   mask-position: 0 0;
   mask-repeat: no-repeat;
   mask-size: 78.1px 156.92px;
-  transform: translate(-50%, -50%) rotate(15deg) scale(0.155);
+  transform: translate(-50%, -50%) rotate(15deg) scale(0.14);
   transform-origin: center;
 }
 
@@ -408,12 +413,12 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   min-width: 0;
   flex: 1 1 0;
   overflow: hidden;
-  color: var(--portal-nav-brand-ink);
+  color: var(--portal-text-primary);
   font-family: var(--portal-font-display);
-  font-size: var(--portal-type-display-sm-size);
-  font-weight: var(--portal-weight-display);
+  font-size: 1.125rem;
+  font-weight: var(--portal-weight-medium);
   letter-spacing: var(--portal-tracking-display);
-  line-height: 1.6;
+  line-height: 1.3333;
   opacity: var(--nav-label-opacity);
   text-overflow: clip;
   transform: translateX(var(--nav-label-x));
@@ -421,6 +426,11 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
 }
 :root[data-shell='portal'] [data-expanded='true'] .portal-nav-brand {
   text-overflow: ellipsis;
+}
+
+/* The sidebar owns its legacy size token, but shell display wordmarks no longer condense. */
+:root[data-shell='portal'] .portal-sidebar-wordmark {
+  letter-spacing: 0;
 }
 
 :root[data-shell='portal'] .portal-nav-search-btn {
@@ -439,22 +449,22 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   color: var(--portal-nav-ink-active);
 }
 
-/* One row tree at every width (HADESK-326 §2): each dimension interpolates from --nav-p, so the
-   pill grows from the 40×40 icon target to a 32px labelled row without remounting or recentring. */
+/* One row tree at every width: the collapsed 40px icon target resolves to a 36px labelled row
+   without remounting or recentring. Six-pixel corners and a 4px expanded gap keep the rail compact. */
 :root[data-shell='portal'] [data-slot='global-nav'] .portal-rail-group {
   align-items: stretch;
-  gap: calc(0.5rem - 0.375rem * var(--nav-p));
+  gap: calc(0.5rem - 0.25rem * var(--nav-p));
 }
 
 :root[data-shell='portal'] .portal-nav-row {
   position: relative;
   display: flex;
   width: 100%;
-  height: 2rem;
+  height: 2.25rem;
   align-items: center;
   gap: 0.625rem;
   padding-inline: 0.5rem;
-  border-radius: var(--portal-radius-control);
+  border-radius: var(--portal-radius-surface);
   color: var(--portal-nav-ink);
   font-family: var(--portal-font-body);
   font-size: var(--portal-type-body-size);
@@ -468,12 +478,12 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
 /* Inside the global nav the same row interpolates from the one progress value. */
 :root[data-shell='portal'] [data-slot='global-nav'] .portal-nav-row {
   width: auto;
-  height: calc(2.5rem - 0.5rem * var(--nav-p));
+  height: calc(2.5rem - 0.25rem * var(--nav-p));
   align-self: stretch;
   gap: calc(1rem - 0.375rem * var(--nav-p));
   padding-inline: calc(0.625rem - 0.125rem * var(--nav-p));
   margin-inline: calc(0.5rem - 0.5rem * var(--nav-p));
-  border-radius: var(--nav-row-radius);
+  border-radius: var(--portal-radius-surface);
 }
 
 :root[data-shell='portal'] .portal-nav-row:hover {
@@ -490,6 +500,26 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   background-color: var(--portal-nav-fill-selected);
   color: var(--portal-nav-ink-active);
   font-weight: var(--portal-weight-semibold);
+}
+
+/* Selection is a surface plus a real leading edge, so it never depends on text colour alone. */
+:root[data-shell='portal']
+  [data-slot='global-nav']
+  .portal-nav-row:is(
+    [aria-current='page'],
+    [aria-expanded='true'][data-slot='global-nav-settings'],
+    [aria-expanded='true'][data-nav-spot='notifications']
+  )::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  inline-size: 2px;
+  block-size: 1rem;
+  border-radius: var(--portal-radius-round);
+  background-color: var(--portal-surface-brand);
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 
 :root[data-shell='portal'] .portal-nav-row:focus-visible {
@@ -543,15 +573,30 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
 }
 
 :root[data-shell='portal'] .portal-nav-row-count {
+  display: inline-flex;
+  min-inline-size: 1.25rem;
+  block-size: 1.125rem;
   flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.25rem;
+  border-radius: var(--portal-radius-surface);
+  background-color: var(--portal-raw-ink-5);
   color: var(--portal-nav-count-ink);
   font-family: var(--portal-font-body);
-  font-size: var(--portal-type-micro-size);
+  font-size: var(--portal-type-keycap-size);
   font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 :root[data-shell='portal'] [data-slot='global-nav'] .portal-nav-row-count {
   opacity: var(--nav-count-opacity);
+}
+
+/* The destination-independent utility group stays anchored to the rail floor. */
+:root[data-shell='portal'] [data-slot='global-nav'] .portal-rail-foot {
+  flex-shrink: 0;
+  margin-block-start: auto;
 }
 
 /* The rail's width SNAPS in one layout pass (simplified-global-nav.tsx): only opacity and
@@ -1000,7 +1045,7 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   [data-slot='panel-label'] {
   padding-inline-start: 0;
   color: var(--ui-text-primary);
-  font: 400 var(--portal-type-display-lg-size) / 1.1 var(--portal-font-display);
+  font: var(--portal-weight-display) var(--portal-type-display-lg-size) / 1.1 var(--portal-font-display);
   letter-spacing: var(--portal-tracking-display);
   text-transform: none;
 }
@@ -1062,22 +1107,20 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
 
 /* ── Zone tab strips ──────────────────────────────────────────────────────────────────────── */
 
-/* Multi-tab titlebar strip: speaks the same chrome tile family as the single-tab pill
-   (.portal-session-tab-title, Figma 16292:15297) — crisp r3 corners, quiet transparent inactive
-   tabs over the band, and a calm filled tile (--portal-surface-chrome + hairline rim) for the
-   active tab with no accent underline bar. */
+/* Multi-tab titlebar strip: a 52px strip with 36px tabs, 8px gaps and corners. Inactive tabs are
+   quiet; the active tab combines the selected surface, primary text and a restrained inset accent. */
 :root[data-shell='portal'] [data-tree-group] > [data-panel-header] [data-zone-tabstrip] {
   --pane-tab-strip-bg: transparent;
   --pane-tab-active-bg: transparent;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.5rem;
   padding-inline: 0;
   background-color: transparent;
 }
 
 :root[data-shell='portal'] [data-zone-tabstrip] [role='tablist'] {
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.5rem;
 }
 
 /* Feather overflowing tab edges smoothly into the scroll buttons instead of hard-clipping text. */
@@ -1100,12 +1143,13 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
 }
 
 :root[data-shell='portal'] [data-zone-tabstrip] [role='tab'] {
+  --pane-tab-close-width: 1.5rem;
   position: relative;
-  block-size: 2rem;
-  /* 12px a side (HADESK-604): the approved Figma row — 8px read as too tight. */
+  block-size: 2.25rem;
+  /* 12px a side plus a stable trailing close lane on closeable chat/page tabs. */
   padding-inline: 0.75rem;
   border: 0;
-  border-radius: var(--portal-radius-control);
+  border-radius: var(--portal-radius-floating);
   background-color: transparent;
   box-shadow: none;
   color: var(--portal-nav-ink);
@@ -1115,6 +1159,16 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
 
 :root[data-shell='portal'] [data-zone-tabstrip] [role='tab'] .pane-tab-content {
   padding-inline: 0;
+}
+
+/* Chat titles never move or slide under ×: their trailing 24px lane exists at rest, not only on hover.
+   Stable tab identity matters here: data-zone-pane is the ACTIVE pane, not a workspace-group marker. */
+:root[data-shell='portal']
+  [data-tree-group]
+  > [data-panel-header]
+  [data-slot='pane-tab'][data-closeable]:is([data-tree-tab='workspace'], [data-tree-tab^='session-tile:'])
+  > .pane-tab-content {
+  padding-inline-end: var(--pane-tab-close-width);
 }
 
 /* ONE horizontal inset a side: the tab's own 12px. PaneTabLabel carries a generic `px-2` (8px) that
@@ -1144,7 +1198,7 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
 }
 
 :root[data-shell='portal'] [data-tree-group] > [data-panel-header] [data-zone-tabstrip] [role='tab'] {
-  block-size: 2rem;
+  block-size: 2.25rem;
 }
 /* 1x14 vertical divider only between two adjacent inactive tabs (Figma 2366:20737; HADESK-604).
    Never drawn on either side of the active tab — its fill marks the boundary. */
@@ -1154,7 +1208,7 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   + [role='tab']:not([data-active='true'])::before {
   content: '';
   position: absolute;
-  inset-inline-start: -0.1875rem;
+  inset-inline-start: -0.25rem;
   top: 50%;
   inline-size: 1px;
   block-size: 0.875rem;
@@ -1200,14 +1254,14 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
 }
 
 :root[data-shell='portal'] [data-zone-tabstrip] [role='tab'][data-active='true'] {
-  background-color: var(--portal-nav-fill-selected);
-  box-shadow: none;
-  color: var(--portal-nav-ink-active);
+  background-color: var(--portal-surface-selected);
+  box-shadow: inset 0 -2px 0 var(--portal-surface-brand);
+  color: var(--portal-text-primary);
   font-weight: var(--portal-weight-medium);
 }
 
 :root[data-shell='portal'] [data-zone-tabstrip] [role='tab'][data-active='true']:hover {
-  background-color: var(--portal-nav-fill-selected);
+  background-color: var(--portal-surface-selected);
 }
 
 :root[data-shell='portal'] [data-zone-tabstrip] :is([data-slot='pane-tab-scroll-left'], [data-slot='pane-tab-scroll-right']) {
@@ -1306,7 +1360,7 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   > [data-panel-header]
   [data-slot='pane-tab'][data-closeable][data-tree-tab^='preview-tile:']:not([data-vertical])
   > .pane-tab-content {
-  padding-inline-end: 1.25rem;
+  padding-inline-end: var(--pane-tab-close-width);
 }
 
 :root[data-shell='portal']
@@ -1321,8 +1375,12 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   opacity: 1;
 }
 
-/* Chat tabs in Engineer mode: fixed-width 160px shrinking to ~100px, no chat icon, hover/focus × (Figma E3/N1). */
-:root[data-shell='portal'] [data-tree-group][data-zone-pane='workspace'] > [data-panel-header] [role='tab'] {
+/* Chat tabs in Engineer mode: fixed-width 160px shrinking to ~100px, no chat icon, hover/focus ×.
+   Key sizing to stable tab identity too: data-zone-pane changes with the active split chat. */
+:root[data-shell='portal']
+  [data-tree-group]
+  > [data-panel-header]
+  [data-slot='pane-tab'][role='tab']:is([data-tree-tab='workspace'], [data-tree-tab^='session-tile:']) {
   flex: 0 1 11rem;
   min-inline-size: 5rem;
   max-inline-size: 11rem;
@@ -1917,7 +1975,7 @@ html[data-hermes-desktop-host='browser'][data-shell='portal'][data-portal-safe-a
   color: var(--portal-text-tertiary);
   font-family: var(--portal-font-signal);
   font-size: var(--portal-type-micro-size);
-  font-weight: var(--portal-weight-display);
+  font-weight: var(--portal-weight-legacy);
 }
 
 :root[data-shell='portal'] [data-slot='bot-screen-badge'] {
@@ -2023,7 +2081,7 @@ html[data-hermes-desktop-host='browser'][data-shell='portal'][data-portal-safe-a
 :root[data-shell='portal'] [data-slot='bot-screen-hero-sub'] {
   font-family: var(--portal-font-signal);
   font-size: var(--portal-type-caption-size);
-  font-weight: var(--portal-weight-display);
+  font-weight: var(--portal-weight-legacy);
 }
 
 :root[data-shell='portal'] [data-slot='bot-screen-hero-cta'] {
@@ -2092,7 +2150,7 @@ html[data-hermes-desktop-host='browser'][data-shell='portal'][data-portal-safe-a
   color: var(--portal-text-tertiary);
   font-family: var(--portal-font-signal);
   font-size: var(--portal-type-meta-size);
-  font-weight: var(--portal-weight-display);
+  font-weight: var(--portal-weight-legacy);
   letter-spacing: var(--portal-tracking-ui);
   line-height: 1.4;
   text-align: center;

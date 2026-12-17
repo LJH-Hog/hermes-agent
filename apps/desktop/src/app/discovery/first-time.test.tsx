@@ -3,6 +3,8 @@ import { MemoryRouter, Route } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { $apiRequestScope } from '@/api/client'
+import { I18nProvider } from '@/i18n'
+import { de } from '@/i18n/de'
 import { en } from '@/i18n/en'
 import { $artifactRegistry, upsertArtifact } from '@/store/artifacts'
 import { $cronJobs } from '@/store/cron'
@@ -23,6 +25,7 @@ import { ThemeProvider } from '@/themes/context'
 import type { SessionInfo } from '@/types/hermes'
 
 import { ComposerModelRow } from '../chat/composer/controls'
+import { PROMPT_SNIPPET_KEYS } from '../chat/composer/prompt-snippets'
 import type { ChatBarState } from '../chat/composer/types'
 import { $artworkChoice, installArtworkAttributes } from '../redesign/artwork'
 
@@ -38,6 +41,9 @@ const copy = firstTimeCopy('en')
 const tray = discoveryCopy('en').tray
 const chat = { id: 'chat-1', title: 'Quarterly plan' } as SessionInfo
 const SIGN_UP = { kind: 'sign_up_required', signUpUrl: 'https://portal.example/sign-up' } as const
+const nativeRequestAnimationFrame = window.requestAnimationFrame.bind(window)
+const nativeCancelAnimationFrame = window.cancelAnimationFrame.bind(window)
+const pendingAnimationFrames = new Set<number>()
 
 /** The redesigned shell's pieces the splash deals with: the rail (with its bell) and the chat area. */
 function renderShell() {
@@ -94,6 +100,19 @@ function placeRow(place: Place) {
 
 beforeEach(() => {
   window.localStorage.clear()
+  pendingAnimationFrames.clear()
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+    const id = nativeRequestAnimationFrame(time => {
+      pendingAnimationFrames.delete(id)
+      callback(time)
+    })
+    pendingAnimationFrames.add(id)
+    return id
+  })
+  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(id => {
+    pendingAnimationFrames.delete(id)
+    nativeCancelAnimationFrame(id)
+  })
   resetDesktopMetricsForTests()
   $apiRequestScope.set({ connectionId: 'gateway', profile: 'default' })
   bindDesktopMetrics(null, 'gateway|default')
@@ -118,6 +137,10 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  for (const id of pendingAnimationFrames) {
+    nativeCancelAnimationFrame(id)
+  }
+  pendingAnimationFrames.clear()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   resetDesktopMetricsForTests()
@@ -500,7 +523,72 @@ describe('a newcomer’s landing as they settle in (Onboarding 03)', () => {
     expect(screen.getByText('What would you like your agent to work on?')).toBeTruthy()
     // The retired eyebrow would be a redundant third line: the name is the heading's own last words.
     expect(container.querySelector('.discovery-welcome-eyebrow')).toBeNull()
-    expect(container.querySelectorAll('.discovery-landing-greeting > *')).toHaveLength(1)
+    expect(container.querySelectorAll('.discovery-landing-greeting > *')).toHaveLength(2)
+    expect(container.querySelector('[data-slot="landing-prompts"]')).toBeTruthy()
+  })
+
+  it('gives an established user localized prompt cards that insert and focus without submitting', async () => {
+    const events: Array<{ detail: unknown; name: 'focus' | 'insert' }> = []
+    const submitted: unknown[] = []
+    const record = (name: 'focus' | 'insert') => (event: Event) => {
+      const detail = (event as CustomEvent<{ target?: string }>).detail
+      if (detail?.target === 'landing-test') {
+        events.push({ detail, name })
+      }
+    }
+    const onInsert = record('insert')
+    const onFocus = record('focus')
+    const onSubmit = (event: Event) => submitted.push((event as CustomEvent).detail)
+    window.addEventListener('hermes:composer-insert', onInsert)
+    window.addEventListener('hermes:composer-focus', onFocus)
+    window.addEventListener('hermes:composer-submit', onSubmit)
+
+    try {
+      const localizedCopy = firstTimeCopy('de')
+      const { container } = render(
+        <I18nProvider configClient={null} initialLocale="de">
+          <MemoryRouter>
+            <div data-composer-surface-id="surface-1" data-composer-target="landing-test">
+              <LandingGreeting target="landing-test" />
+            </div>
+          </MemoryRouter>
+        </I18nProvider>
+      )
+
+      expect(heading()).toBe(localizedCopy.landing.title)
+      expect(screen.getByText(localizedCopy.landing.subtitleRetired)).toBeTruthy()
+      expect(container.querySelector('.discovery-landing-greeting')?.getAttribute('data-moment')).toBe('established')
+      expect(events).toEqual([])
+
+      const list = screen.getByRole('list', { name: de.composer.snippetsTitle })
+      const buttons = within(list).getAllByRole('button')
+      const snippets = PROMPT_SNIPPET_KEYS.map(key => de.composer.snippets[key])
+      expect(buttons).toHaveLength(3)
+      expect(list.contains(document.activeElement)).toBe(false)
+
+      buttons.forEach((button, index) => {
+        const snippet = snippets[index]!
+        expect(button.textContent).toBe(`${snippet.label}${snippet.description}`)
+        fireEvent.click(button)
+      })
+
+      await waitFor(() => {
+        expect(events).toEqual(
+          snippets.flatMap(snippet => [
+            {
+              detail: { mode: 'block', target: 'landing-test', text: snippet.text },
+              name: 'insert'
+            },
+            { detail: { target: 'landing-test', typeChar: undefined }, name: 'focus' }
+          ])
+        )
+      })
+      expect(submitted).toEqual([])
+    } finally {
+      window.removeEventListener('hermes:composer-insert', onInsert)
+      window.removeEventListener('hermes:composer-focus', onFocus)
+      window.removeEventListener('hermes:composer-submit', onSubmit)
+    }
   })
 
   it('names the hosted Portal in the heading where sign up is required', () => {
@@ -511,6 +599,16 @@ describe('a newcomer’s landing as they settle in (Onboarding 03)', () => {
     expect(heading()).toBe('Welcome to Hermes Portal')
     expect(screen.getByText(copy.landing.subtitleRetired)).toBeTruthy()
     expect(container.querySelector('.discovery-welcome-eyebrow')).toBeNull()
+  })
+
+  it('names the hosted Portal for an established signed-out user', () => {
+    $visitorAccess.set(SIGN_UP)
+    $guidanceLedger.set({})
+    const { container } = renderLanding()
+
+    expect(heading()).toBe(copy.landing.titlePortal)
+    expect(container.querySelector('.discovery-landing-greeting')?.getAttribute('data-moment')).toBe('established')
+    expect(screen.getByText(copy.landing.subtitleRetired)).toBeTruthy()
   })
 
   it('says Welcome back after a first task (C4, C5)', () => {
@@ -537,6 +635,7 @@ describe('a newcomer’s landing as they settle in (Onboarding 03)', () => {
     renderLanding()
 
     expect(screen.getByRole('region', { name: copy.checkIn.title })).toBeTruthy()
+    expect(screen.queryByRole('list', { name: en.composer.snippetsTitle })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: new RegExp(copy.checkIn.dismiss) }))
     expect(screen.queryByRole('region', { name: copy.checkIn.title })).toBeNull()

@@ -20,9 +20,8 @@ import { cn } from '@/lib/utils'
 
 import { useComposerAttachmentProviders } from './contrib'
 import { GHOST_ICON_BTN } from './controls'
+import { PROMPT_SNIPPET_KEYS } from './prompt-snippets'
 import type { ChatBarState } from './types'
-
-const SNIPPET_KEYS = ['codeReview', 'implementationPlan', 'explainThis']
 
 export function ContextMenu({
   sessionKey,
@@ -138,7 +137,7 @@ function PromptSnippetsDialog({ onInsertText, onOpenChange, open }: PromptSnippe
           <DialogDescription>{c.snippetsDesc}</DialogDescription>
         </DialogHeader>
         <ul className="grid gap-1">
-          {SNIPPET_KEYS.map(key => {
+          {PROMPT_SNIPPET_KEYS.map(key => {
             const snippet = c.snippets[key]
 
             return (

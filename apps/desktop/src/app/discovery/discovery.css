@@ -966,9 +966,96 @@
 :root[data-shell='portal'] .discovery-landing-greeting {
   display: flex;
   flex-direction: column;
+  container: discovery-landing / inline-size;
   margin-block-end: var(--portal-page-rhythm);
   padding-inline: 5px;
   text-align: start;
+}
+
+/* The greeting is the landing dock's flexible child. When the actual composer and greeting exceed
+   the stage, this box shrinks and scrolls while the non-shrinking composer keeps its actions reachable.
+   Resting content keeps its natural height, so the existing centered composition does not change.
+   Tab focus scrolls the cards into view, while horizontal overflow stays clipped. */
+:root[data-shell='portal'] [data-chat-landing='true'] .discovery-landing-greeting {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+:root[data-shell='portal'] .discovery-landing-prompts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  inline-size: 100%;
+  max-inline-size: 42.5rem;
+  margin-block: 1.75rem 0;
+  margin-inline: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root[data-shell='portal'] .discovery-landing-prompts > li {
+  display: flex;
+  min-inline-size: 0;
+}
+
+:root[data-shell='portal'] .discovery-landing-prompt {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  inline-size: 100%;
+  padding: 0.875rem;
+  border: 1px solid var(--portal-stroke-control);
+  border-radius: 0.625rem;
+  background-color: var(--portal-surface-control);
+  color: var(--portal-text-primary);
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+  transition: background-color var(--portal-motion-fast) var(--portal-ease);
+}
+
+:root[data-shell='portal'] .discovery-landing-prompt:hover {
+  background-color: var(--portal-surface-control-hover);
+}
+
+:root[data-shell='portal'] .discovery-landing-prompt:focus-visible {
+  outline: var(--portal-focus-ring-width) solid var(--portal-focus-ring-color);
+  outline-offset: var(--portal-focus-ring-outset);
+}
+
+:root[data-shell='portal'] .discovery-landing-prompt > .codicon {
+  flex-shrink: 0;
+  margin-block-start: 0.125rem;
+  color: var(--portal-text-secondary);
+}
+
+:root[data-shell='portal'] .discovery-landing-prompt-copy {
+  display: grid;
+  min-inline-size: 0;
+  gap: 0.375rem;
+}
+
+:root[data-shell='portal'] .discovery-landing-prompt-label {
+  color: var(--portal-text-primary);
+  font-size: var(--portal-type-body-size);
+  font-weight: var(--portal-weight-semibold);
+  line-height: 1.4;
+}
+
+:root[data-shell='portal'] .discovery-landing-prompt-description {
+  color: var(--portal-text-secondary);
+  font-size: var(--portal-type-meta-size);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@container discovery-landing (max-width: 48rem) {
+  :root[data-shell='portal'] .discovery-landing-prompts {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 :root[data-shell='portal'] .discovery-landing-heading {

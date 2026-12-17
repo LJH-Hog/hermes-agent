@@ -17,13 +17,33 @@
   font-weight: var(--portal-weight-regular);
 }
 
-/* Keep monospace text at 400 (HADESK-332: Mona Sans bump excludes Oswald and mono). Base layer, so
+/* Raw values keep their own 400 weight rather than inheriting the 650 display role. Base layer, so
    a `font-*` utility (an OTP code's Semibold) still wins over this rest weight. */
 @layer base {
   :root[data-shell='portal'] :is(code, pre, kbd, .font-mono) {
     font-family: var(--portal-font-mono);
-    font-weight: var(--portal-weight-display);
+    font-weight: var(--portal-weight-raw);
   }
+}
+
+/* Signal/meta roles whose route owners load after this sheet. The repeated root scope is intentional:
+   it wins the cascade without editing Task 1/3 route files or adding !important. */
+:root[data-shell='portal'][data-shell='portal']
+  :is(
+    .portal-page-header-eyebrow,
+    .new-agent-row .portal-kbd [data-slot='kbd'],
+    .portal-overview-count,
+    .portal-overview-row-meta,
+    .ds-example figcaption,
+    [data-slot='portal-status-bar-chip'] > *
+  ) {
+  font-weight: var(--portal-weight-legacy);
+}
+
+/* Explicitly styled raw values need the raw role too, not merely the general code/pre default. */
+:root[data-shell='portal'][data-shell='portal']
+  :is(.ds-about code, .ds-table code, .ds-source, .ds-not-shown code, .ds-token-name, .ds-token-value) {
+  font-weight: var(--portal-weight-raw);
 }
 
 :root[data-shell='portal'] [data-page-surface] h1 {

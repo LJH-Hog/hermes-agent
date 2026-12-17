@@ -81,15 +81,28 @@ describe('portal composer card structure (HADESK-378)', () => {
 
     expect(card).toBeTruthy()
     // Engineer's folder and approval mode live in the bottom status bar, so nothing is
-    // duplicated under the card: it stays a single 52–54px bar in the shell.
+    // duplicated under the card's two-row editor/action layout.
     expect(container.querySelector("[data-slot='portal-composer-engineer-row']")).toBeNull()
     expect(container.querySelector("[data-slot='portal-composer-simple-row']")).toBeNull()
     expect(container.querySelector('.portal-composer-meta')).toBeNull()
   })
 
-  it('keeps the card to the queued line, chips and one add · field · tools lane', () => {
+  it('keeps the queued line and chips above a full-width field and a separate add · tools lane', () => {
     const { container } = renderPortal()
     const card = container.querySelector<HTMLElement>("[data-slot='composer-surface']")
+    const body = card!.querySelector<HTMLElement>("[data-slot='portal-composer-body']")
+    const field = body!.querySelector<HTMLElement>('.portal-composer-field')
+    const add = body!.querySelector<HTMLElement>('.portal-composer-add')
+    const tools = body!.querySelector<HTMLElement>('.portal-composer-tools')
+
+    expect(body).toBeTruthy()
+    expect(field).toBeTruthy()
+    expect(add).toBeTruthy()
+    expect(tools).toBeTruthy()
+    expect(field!.parentElement).toBe(body)
+    expect(add!.parentElement).toBe(body)
+    expect(tools!.parentElement).toBe(body)
+    expect(field!.contains(add)).toBe(false)
 
     for (const slot of [
       'composer-leading-actions',
@@ -114,7 +127,7 @@ describe('portal composer card structure (HADESK-378)', () => {
     const chip = container.querySelector<HTMLElement>('.portal-approvals-off')
 
     expect(card).toBeTruthy()
-    // The card itself stays a single 52–54px bar; the warning sits under it, outside the card.
+    // The warning sits outside the card; it does not add a third row to the editor/action grid.
     expect(container.querySelector("[data-slot='portal-composer-engineer-row']")).toBeNull()
     expect(container.querySelector('.portal-composer-meta')).toBeNull()
     expect(chip).toBeTruthy()
@@ -239,6 +252,7 @@ describe('portal composer while dictating: one on/off switch', () => {
     const mic = container.querySelector<HTMLElement>('.portal-composer-mic')
 
     expect(body?.hasAttribute('data-dictating')).toBe(true)
+    expect(body?.querySelector("[data-slot='composer-rich-input']")).toBeTruthy()
     expect(container.querySelector('.portal-composer-add')).toBeTruthy()
     expect(container.querySelector('.portal-composer-tools')).toBeTruthy()
     expect(container.querySelector("[aria-label='Talk to Hermes']")).toBeTruthy()

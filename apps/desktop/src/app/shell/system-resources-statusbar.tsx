@@ -17,7 +17,7 @@ import type { LocalHardware } from '@/types/hermes'
 const POLL_MS = 5_000
 
 function gb(bytes: number | null | undefined): string {
-  return bytes ? `${(bytes / (1 << 30)).toFixed(0)}G` : '—'
+  return bytes ? (bytes / (1 << 30)).toFixed(1) : '—'
 }
 
 function gbLong(bytes: number | null | undefined): string {
@@ -132,14 +132,16 @@ export function useSystemResourcesStatusbarItem(): StatusbarItem {
   const ramPercent =
     hardware?.ram_total_bytes && ramUsed != null ? Math.round((ramUsed / hardware.ram_total_bytes) * 100) : null
 
-  // Compact bar label: the numbers a local-inference user glances at.
-  // "GPU 34% · 18G/32G" with a GPU; "RAM 41G/256G" without.
+  // Compact bar label: one decimal and a shared unit keep exact byte totals legible at a glance.
+  // "GPU 34% · 18.0 / 32.0 GB" with VRAM; "RAM 41.0 / 256.0 GB" without a GPU.
   const label = hardware
     ? hasGpu
       ? `GPU ${hardware.gpu_util_percent ?? 0}%${
-          hardware.vram_used_bytes != null ? ` · ${gb(hardware.vram_used_bytes)}/${gb(hardware.vram_total_bytes)}` : ''
+          hardware.vram_used_bytes != null
+            ? ` · ${gb(hardware.vram_used_bytes)} / ${gb(hardware.vram_total_bytes)} GB`
+            : ''
         }`
-      : `RAM ${gb(ramUsed)}/${gb(hardware.ram_total_bytes)}`
+      : `RAM ${gb(ramUsed)} / ${gb(hardware.ram_total_bytes)} GB`
     : copy.loading
 
   return {

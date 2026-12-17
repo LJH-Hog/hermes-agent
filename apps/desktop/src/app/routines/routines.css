@@ -308,7 +308,7 @@
 .routines-banner-raw > p {
   margin-top: 0.25rem;
   font-family: var(--portal-font-mono);
-  font-weight: var(--portal-weight-display);
+  font-weight: var(--portal-weight-raw);
   overflow-wrap: anywhere;
   user-select: text;
 }
@@ -348,7 +348,7 @@
   color: var(--ui-text-secondary);
   font-family: var(--portal-font-signal);
   font-size: var(--portal-type-body-size);
-  font-weight: var(--portal-weight-display);
+  font-weight: var(--portal-weight-legacy);
   line-height: 1.55;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -374,7 +374,7 @@
   color: var(--ui-text-secondary);
   font-family: var(--portal-font-signal);
   font-size: var(--portal-type-body-size);
-  font-weight: var(--portal-weight-display);
+  font-weight: var(--portal-weight-legacy);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }

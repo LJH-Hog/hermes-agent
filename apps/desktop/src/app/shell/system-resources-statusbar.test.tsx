@@ -1,4 +1,4 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { $localModelsEnabled } from '@/store/local-models-flag'
@@ -7,26 +7,29 @@ import { $statusbarHiddenIds, STATUSBAR_HIDDEN_BY_DEFAULT } from '@/store/status
 // The poll fires getLocalHardware() every 5s while the item is shown; the
 // backend spawns nvidia-smi per poll, so a hidden window must stop polling
 // entirely and resume on visibilitychange (#120262).
-const { getLocalHardware } = vi.hoisted(() => ({
-  getLocalHardware: vi.fn().mockResolvedValue({
+const { defaultHardware, getLocalHardware } = vi.hoisted(() => {
+  const hardware = {
     gpu_name: 'NVIDIA Test GPU',
     gpu_util_percent: 10,
-    vram_total_bytes: 8 << 30,
-    vram_used_bytes: 1 << 30,
-    vram_usable_bytes: 6 << 30,
-    ram_total_bytes: 32 << 30,
-    ram_available_bytes: 16 << 30,
+    vram_total_bytes: 8 * 1024 ** 3,
+    vram_used_bytes: 1 * 1024 ** 3,
+    vram_usable_bytes: 6 * 1024 ** 3,
+    ram_total_bytes: 32 * 1024 ** 3,
+    ram_available_bytes: 16 * 1024 ** 3,
     uma: false
-  })
-}))
+  }
+
+  return { defaultHardware: hardware, getLocalHardware: vi.fn().mockResolvedValue(hardware) }
+})
 
 vi.mock('@/hermes', () => ({ getLocalHardware }))
 
 import { useSystemResourcesStatusbarItem } from './system-resources-statusbar'
 
-describe('system-resources statusbar polling', () => {
+describe('system-resources statusbar item', () => {
   afterEach(() => {
-    getLocalHardware.mockClear()
+    getLocalHardware.mockReset()
+    getLocalHardware.mockResolvedValue(defaultHardware)
     vi.restoreAllMocks()
     $statusbarHiddenIds.set([...STATUSBAR_HIDDEN_BY_DEFAULT])
     $localModelsEnabled.set(true)
@@ -36,13 +39,13 @@ describe('system-resources statusbar polling', () => {
     $localModelsEnabled.set(true)
     $statusbarHiddenIds.set([])
 
-    const { unmount } = renderHook(() => useSystemResourcesStatusbarItem())
+    const { result, unmount } = renderHook(() => useSystemResourcesStatusbarItem())
 
     // Mount poll, plus nothing scheduled while the window is visible-but-idle
     // beyond the immediate one (POLL_MS is 5s; the fake timers below avoid it).
     await waitFor(() => expect(getLocalHardware).toHaveBeenCalled())
 
-    return { unmount }
+    return { result, unmount }
   }
 
   it('does not poll while the document is hidden', async () => {
@@ -95,5 +98,53 @@ describe('system-resources statusbar polling', () => {
     })
 
     expect(getLocalHardware).not.toHaveBeenCalled()
+  })
+
+  it('formats exact GPU utilization and VRAM bytes readably, preserving the detailed panel', async () => {
+    const gib = 1024 ** 3
+    getLocalHardware.mockResolvedValue({
+      ...defaultHardware,
+      gpu_util_percent: 37,
+      ram_available_bytes: 12 * gib,
+      ram_total_bytes: 48 * gib,
+      vram_total_bytes: 8 * gib,
+      vram_used_bytes: 1.5 * gib
+    })
+
+    const { result, unmount } = await renderShown()
+    await waitFor(() => expect(result.current.label).toBe('GPU 37% · 1.5 / 8.0 GB'))
+
+    const panel = render(<>{result.current.menuContent}</>)
+    expect(screen.getByText('1.5 GB / 8.0 GB')).toBeTruthy()
+    expect(screen.getByText('36.0 GB / 48.0 GB')).toBeTruthy()
+
+    panel.unmount()
+    unmount()
+  })
+
+  it('formats exact RAM bytes readably when no GPU is present', async () => {
+    const gib = 1024 ** 3
+    getLocalHardware.mockResolvedValue({
+      ...defaultHardware,
+      gpu_name: null,
+      gpu_util_percent: null,
+      ram_available_bytes: 40 * gib,
+      ram_total_bytes: 64 * gib,
+      vram_total_bytes: null,
+      vram_usable_bytes: null,
+      vram_used_bytes: null
+    })
+
+    const { result, unmount } = await renderShown()
+    await waitFor(() => expect(result.current.label).toBe('RAM 24.0 / 64.0 GB'))
+    unmount()
+  })
+
+  it('keeps the loading copy until hardware arrives', async () => {
+    getLocalHardware.mockReturnValue(new Promise(() => {}))
+
+    const { result, unmount } = await renderShown()
+    expect(result.current.label).toBe('Resources…')
+    unmount()
   })
 })
