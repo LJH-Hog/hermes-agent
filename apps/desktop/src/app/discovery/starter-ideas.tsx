@@ -1,13 +1,26 @@
 import { useStore } from '@nanostores/react'
 
+import { Codicon } from '@/components/ui/codicon'
+import { useI18n } from '@/i18n'
 import { $checkInDue } from '@/store/check-in'
 import { $landingMoment } from '@/store/starter-ideas'
 import { $signUpRequired } from '@/store/visitor-access'
 
-import type { ComposerTarget } from '../chat/composer/focus'
+import {
+  requestComposerFocus,
+  requestComposerInsert,
+  type ComposerTarget
+} from '../chat/composer/focus'
+import { PROMPT_SNIPPET_KEYS, type PromptSnippetKey } from '../chat/composer/prompt-snippets'
 
 import { CheckIn } from './check-in'
 import { useFirstTimeCopy } from './first-time-copy'
+
+const PROMPT_SNIPPET_ICONS: Record<PromptSnippetKey, string> = {
+  codeReview: 'code',
+  implementationPlan: 'checklist',
+  explainThis: 'book'
+}
 
 interface LandingProps {
   /** The composer the greeting's check-in is sent through, as if typed there. */
@@ -26,10 +39,7 @@ export function LandingGreeting({ target }: LandingProps) {
   const checkIn = useStore($checkInDue)
   const signUpRequired = useStore($signUpRequired)
   const copy = useFirstTimeCopy()
-
-  if (!moment) {
-    return null
-  }
+  const { t } = useI18n()
 
   if (checkIn && moment !== 'first') {
     return (
@@ -39,21 +49,47 @@ export function LandingGreeting({ target }: LandingProps) {
     )
   }
 
-  const heading = {
-    first: {
-      title: signUpRequired ? copy.landing.titlePortal : copy.landing.title,
-      line: copy.landing.subtitleRetired
-    },
-    back: { title: copy.landing.back, line: copy.landing.subtitleRetired },
-    away: { title: copy.landing.awayTitle, line: copy.landing.awayLine }
-  }[moment]
+  const heading = moment
+    ? {
+        first: {
+          title: signUpRequired ? copy.landing.titlePortal : copy.landing.title,
+          line: copy.landing.subtitleRetired
+        },
+        back: { title: copy.landing.back, line: copy.landing.subtitleRetired },
+        away: { title: copy.landing.awayTitle, line: copy.landing.awayLine }
+      }[moment]
+    : { title: copy.landing.title, line: copy.landing.subtitleRetired }
 
   return (
-    <div className="discovery-landing-greeting" data-moment={moment}>
+    <div className="discovery-landing-greeting" data-moment={moment ?? 'established'}>
       <div className="discovery-landing-heading">
         <h1 className="discovery-welcome-title">{heading.title}</h1>
         <p className="discovery-landing-subtitle">{heading.line}</p>
       </div>
+      <ul aria-label={t.composer.snippetsTitle} className="discovery-landing-prompts" data-slot="landing-prompts">
+        {PROMPT_SNIPPET_KEYS.map(key => {
+          const snippet = t.composer.snippets[key]
+
+          return (
+            <li key={key}>
+              <button
+                className="discovery-landing-prompt"
+                onClick={() => {
+                  requestComposerInsert(snippet.text, { mode: 'block', target })
+                  requestComposerFocus(target)
+                }}
+                type="button"
+              >
+                <Codicon aria-hidden name={PROMPT_SNIPPET_ICONS[key]} size="1rem" />
+                <span className="discovery-landing-prompt-copy">
+                  <span className="discovery-landing-prompt-label">{snippet.label}</span>
+                  <span className="discovery-landing-prompt-description">{snippet.description}</span>
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

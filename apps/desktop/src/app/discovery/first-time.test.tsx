@@ -500,7 +500,64 @@ describe('a newcomer’s landing as they settle in (Onboarding 03)', () => {
     expect(screen.getByText('What would you like your agent to work on?')).toBeTruthy()
     // The retired eyebrow would be a redundant third line: the name is the heading's own last words.
     expect(container.querySelector('.discovery-welcome-eyebrow')).toBeNull()
-    expect(container.querySelectorAll('.discovery-landing-greeting > *')).toHaveLength(1)
+    expect(container.querySelectorAll('.discovery-landing-greeting > *')).toHaveLength(2)
+    expect(container.querySelector('[data-slot="landing-prompts"]')).toBeTruthy()
+  })
+
+  it('gives an established user localized prompt cards that insert and focus without submitting', async () => {
+    const inserted: unknown[] = []
+    const focused: unknown[] = []
+    const submitted: unknown[] = []
+    const onInsert = (event: Event) => inserted.push((event as CustomEvent).detail)
+    const onFocus = (event: Event) => focused.push((event as CustomEvent).detail)
+    const onSubmit = (event: Event) => submitted.push((event as CustomEvent).detail)
+    const { container } = render(
+      <MemoryRouter>
+        <div data-composer-surface-id="surface-1" data-composer-target="landing-test">
+          <LandingGreeting target="landing-test" />
+        </div>
+      </MemoryRouter>
+    )
+
+    // Earlier splash tests close through requestAnimationFrame. Let their deferred focus requests
+    // finish before measuring only these cards' events.
+    await act(async () => {
+      await new Promise<void>(resolve => window.setTimeout(resolve, 50))
+    })
+    window.addEventListener('hermes:composer-insert', onInsert)
+    window.addEventListener('hermes:composer-focus', onFocus)
+    window.addEventListener('hermes:composer-submit', onSubmit)
+
+    try {
+      expect(heading()).toBe(copy.landing.title)
+      expect(screen.getByText(copy.landing.subtitleRetired)).toBeTruthy()
+      expect(container.querySelector('.discovery-landing-greeting')?.getAttribute('data-moment')).toBe('established')
+
+      const list = screen.getByRole('list', { name: en.composer.snippetsTitle })
+      const buttons = within(list).getAllByRole('button')
+      const snippets = Object.values(en.composer.snippets)
+      expect(buttons).toHaveLength(3)
+      expect(snippets).toHaveLength(3)
+      expect(list.contains(document.activeElement)).toBe(false)
+
+      buttons.forEach((button, index) => {
+        const snippet = snippets[index]!
+        expect(button.textContent).toBe(`${snippet.label}${snippet.description}`)
+        fireEvent.click(button)
+      })
+
+      await waitFor(() => {
+        expect(inserted).toEqual(
+          snippets.map(snippet => ({ mode: 'block', target: 'landing-test', text: snippet.text }))
+        )
+        expect(focused).toEqual(snippets.map(() => ({ target: 'landing-test', typeChar: undefined })))
+      })
+      expect(submitted).toEqual([])
+    } finally {
+      window.removeEventListener('hermes:composer-insert', onInsert)
+      window.removeEventListener('hermes:composer-focus', onFocus)
+      window.removeEventListener('hermes:composer-submit', onSubmit)
+    }
   })
 
   it('names the hosted Portal in the heading where sign up is required', () => {
@@ -537,6 +594,7 @@ describe('a newcomer’s landing as they settle in (Onboarding 03)', () => {
     renderLanding()
 
     expect(screen.getByRole('region', { name: copy.checkIn.title })).toBeTruthy()
+    expect(screen.queryByRole('list', { name: en.composer.snippetsTitle })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: new RegExp(copy.checkIn.dismiss) }))
     expect(screen.queryByRole('region', { name: copy.checkIn.title })).toBeNull()

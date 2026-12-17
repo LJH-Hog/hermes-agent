@@ -57,20 +57,22 @@ it('gives the composer no ideas to point at while a held message takes the new c
   $visitorAccess.set({ kind: 'open' })
 })
 
-it('lays the newcomer’s greeting above the redesign landing, and nothing under it', () => {
+it('lays the greeting and prompt cards above the redesign landing, and nothing under it', () => {
   $shellChoice.set(true)
   $guidanceLedger.set({ renameSplash: 'not_applicable' })
 
   const { result } = renderHook(() => useComposerLanding(true, true, 'main', true))
   const around = result.current.around
 
-  // The landing carries the greeting and nothing else: the composer's `below` slot — the three-item
-  // prompt-snippet / starter-ideas strip (HADESK-65) — is gone, so nothing is laid under the composer.
+  // The landing carries the greeting and its prompt list above the composer; the composer's `below`
+  // slot stays empty.
   expect(Object.keys(around ?? {})).toEqual(['above'])
 
   const { container } = render(<>{around?.above}</>)
 
   expect(container.querySelector('.discovery-landing-greeting')).toBeTruthy()
+  expect(container.querySelectorAll('.discovery-landing-greeting > *')).toHaveLength(2)
+  expect(container.querySelector('[data-slot="landing-prompts"]')).toBeTruthy()
   expect(container.querySelector('[data-slot="starter-ideas"], .discovery-ideas')).toBeNull()
 })
 
