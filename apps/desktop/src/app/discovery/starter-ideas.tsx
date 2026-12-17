@@ -6,11 +6,7 @@ import { $checkInDue } from '@/store/check-in'
 import { $landingMoment } from '@/store/starter-ideas'
 import { $signUpRequired } from '@/store/visitor-access'
 
-import {
-  requestComposerFocus,
-  requestComposerInsert,
-  type ComposerTarget
-} from '../chat/composer/focus'
+import { type ComposerTarget, requestComposerFocus, requestComposerInsert } from '../chat/composer/focus'
 import { PROMPT_SNIPPET_KEYS, type PromptSnippetKey } from '../chat/composer/prompt-snippets'
 
 import { CheckIn } from './check-in'

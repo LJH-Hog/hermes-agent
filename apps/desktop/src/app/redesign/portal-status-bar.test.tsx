@@ -15,7 +15,6 @@ import { $shellChoice } from '@/store/shell-variant'
 import { $statusbarHiddenIds, $statusbarOrder } from '@/store/statusbar-prefs'
 import { stubMenuDomApis, stubResizeObserver } from '@/test/jsdom'
 
-import { portalStatusBarCopy } from './portal-status-bar-copy'
 import {
   PortalStatusBar,
   PortalStatusBarItems,
@@ -23,6 +22,7 @@ import {
   statusBarItems,
   systemStatusItems
 } from './portal-status-bar'
+import { portalStatusBarCopy } from './portal-status-bar-copy'
 
 const item = (id: string, extra: Partial<StatusbarItem> = {}): StatusbarItem => ({ id, label: id, ...extra })
 
@@ -765,8 +765,11 @@ describe('reordering the redesign’s status bar', () => {
     renderBar(MENU_CHIPS)
 
     const trigger = menuTrigger('workspace-cwd')
-    const finger = (target: Element | Document, type: 'pointerDown' | 'pointerUp' | 'pointerCancel', pointerId: number) =>
-      fireEvent[type](target, { button: 0, isPrimary: pointerId === 1, pointerId, pointerType: 'touch' })
+    const finger = (
+      target: Element | Document,
+      type: 'pointerDown' | 'pointerUp' | 'pointerCancel',
+      pointerId: number
+    ) => fireEvent[type](target, { button: 0, isPrimary: pointerId === 1, pointerId, pointerType: 'touch' })
 
     // A second finger lifting does not count as the first one's release.
     finger(trigger, 'pointerDown', 1)

@@ -98,7 +98,10 @@ test.afterAll(async () => {
 })
 
 async function setScale(page: Page, scale: number) {
-  await page.evaluate(value => document.documentElement.style.setProperty('--chat-text-scale-relative', String(value)), scale)
+  await page.evaluate(
+    value => document.documentElement.style.setProperty('--chat-text-scale-relative', String(value)),
+    scale
+  )
   await page.waitForTimeout(100)
 }
 
@@ -167,12 +170,21 @@ type Geometry = Awaited<ReturnType<typeof readGeometry>>
 function expectTwoRowGeometry(m: Geometry, label: string, options: { resting?: boolean; grown?: boolean } = {}) {
   expect(m.grid, `${label}: editor has a full-width row`).toContain('"field field field"')
   expect(m.grid, `${label}: actions have a separate lower row`).toContain('"add . tools"')
-  expect(m.grid.indexOf('"add . tools"'), `${label}: editor precedes actions`).toBeGreaterThan(m.grid.indexOf('"field field field"'))
+  expect(m.grid.indexOf('"add . tools"'), `${label}: editor precedes actions`).toBeGreaterThan(
+    m.grid.indexOf('"field field field"')
+  )
   expect(m.grid, `${label}: queued line and chips keep their rows`).toContain('"q q q" "chips chips chips"')
   expect(m.cardRadius, label).toBe('12px')
   expect(m.cardBorder, label).toBe('1px')
 
-  for (const [name, box] of Object.entries({ add: m.add, field: m.field, mic: m.mic, model: m.model, primary: m.primary, tools: m.tools })) {
+  for (const [name, box] of Object.entries({
+    add: m.add,
+    field: m.field,
+    mic: m.mic,
+    model: m.model,
+    primary: m.primary,
+    tools: m.tools
+  })) {
     expect(box, `${label}: ${name} is painted`).not.toBeNull()
   }
 
@@ -194,9 +206,18 @@ function expectTwoRowGeometry(m: Geometry, label: string, options: { resting?: b
   expect(card.bottom - add.bottom, `${label}: bottom inset`).toBeCloseTo(8, 0)
   expect(m.editorOverflowY, label).toBe('auto')
 
-  for (const [name, box] of Object.entries({ effort: m.effort, mic: m.mic, model: m.model, primary: m.primary, toggle: m.toggle })) {
+  for (const [name, box] of Object.entries({
+    effort: m.effort,
+    mic: m.mic,
+    model: m.model,
+    primary: m.primary,
+    toggle: m.toggle
+  })) {
     expect(box, `${label}: ${name} stays in the action lane`).not.toBeNull()
-    expect(Math.abs((box!.top + box!.bottom) / 2 - (add.top + add.bottom) / 2), `${label}: ${name} shares the action centre`).toBeLessThanOrEqual(0.5)
+    expect(
+      Math.abs((box!.top + box!.bottom) / 2 - (add.top + add.bottom) / 2),
+      `${label}: ${name} shares the action centre`
+    ).toBeLessThanOrEqual(0.5)
   }
 
   if (m.attachments) {
@@ -207,7 +228,10 @@ function expectTwoRowGeometry(m: Geometry, label: string, options: { resting?: b
     expect(card.height, `${label}: resting card is about 96px`).toBeCloseTo(96, 0)
     expect(field.top - card.top, `${label}: resting top inset`).toBeCloseTo(8, 0)
     expect(m.placeholder, `${label}: placeholder is painted`).not.toBeNull()
-    expect(Math.abs((m.placeholder!.top + m.placeholder!.bottom) / 2 - (field.top + field.bottom) / 2), label).toBeLessThanOrEqual(0.5)
+    expect(
+      Math.abs((m.placeholder!.top + m.placeholder!.bottom) / 2 - (field.top + field.bottom) / 2),
+      label
+    ).toBeLessThanOrEqual(0.5)
   }
 
   if (options.grown) {
@@ -223,7 +247,9 @@ test('two-row composer: geometry survives rest, chips, dictation and multiline a
 
   try {
     await page.goto(url)
-    await expect(page.locator('[data-portal-composer] [data-slot="composer-surface"]')).toBeVisible({ timeout: 120_000 })
+    await expect(page.locator('[data-portal-composer] [data-slot="composer-surface"]')).toBeVisible({
+      timeout: 120_000
+    })
 
     for (const scale of SCALES) {
       await setScale(page, scale)
@@ -289,7 +315,13 @@ test('two-row composer: geometry survives rest, chips, dictation and multiline a
     await page.evaluate(async path => {
       const store = await import(/* @vite-ignore */ path)
       store.$composerAttachments.set([
-        { id: 'geometry-file', kind: 'file', label: 'geometry.md', path: '/tmp/geometry.md', refText: '@file:geometry.md' }
+        {
+          id: 'geometry-file',
+          kind: 'file',
+          label: 'geometry.md',
+          path: '/tmp/geometry.md',
+          refText: '@file:geometry.md'
+        }
       ])
     }, '/src/store/composer.ts')
     await expect(page.locator('[data-portal-composer] [data-slot="composer-attachment"]')).toBeVisible()
@@ -344,7 +376,10 @@ test('two-row composer: geometry survives rest, chips, dictation and multiline a
       await setScale(page, scale)
       const m = await readGeometry(page)
       expectTwoRowGeometry(m, `multiline scale ${scale.toFixed(3)}`, { grown: true })
-      expect(m.card!.bottom, `multiline scale ${scale.toFixed(3)} keeps the dock floor`).toBeCloseTo(resting.card!.bottom, 0)
+      expect(m.card!.bottom, `multiline scale ${scale.toFixed(3)} keeps the dock floor`).toBeCloseTo(
+        resting.card!.bottom,
+        0
+      )
     }
 
     await setScale(page, 1)
@@ -357,7 +392,9 @@ test('two-row composer: geometry survives rest, chips, dictation and multiline a
     const capped = await readGeometry(page)
     expectTwoRowGeometry(capped, 'long draft at the internal cap', { grown: true })
     expect(capped.editor!.height, 'long draft reaches the 240px cap').toBeCloseTo(240, 0)
-    expect(capped.editorScrollHeight, 'long draft has real internal overflow').toBeGreaterThan(capped.editorClientHeight)
+    expect(capped.editorScrollHeight, 'long draft has real internal overflow').toBeGreaterThan(
+      capped.editorClientHeight
+    )
     expect(capped.card!.bottom, 'capped draft keeps the dock floor').toBeCloseTo(resting.card!.bottom, 0)
     const scroll = await page.locator(EDITOR).evaluate((editor: HTMLElement) => {
       editor.scrollTop = 0
@@ -436,7 +473,9 @@ test('Portal typography loads real faces and separates display, status, signal a
       const utilityProbe = mount(document.createElement('span'))
       utilityProbe.className = 'font-mono'
       rawProbes.push(utilityProbe)
-      for (const raw of rawProbes) raw.textContent = 'raw'
+      for (const raw of rawProbes) {
+        raw.textContent = 'raw'
+      }
 
       const face = (loaded: FontFace) => ({
         family: loaded.family.replace(/["']/g, ''),

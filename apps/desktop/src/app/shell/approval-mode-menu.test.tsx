@@ -6,15 +6,15 @@ import { atom } from 'nanostores'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { StatusbarControls } from '@/app/shell/statusbar-controls'
 import { PortalSystemStatus } from '@/app/redesign/portal-status-bar'
+import { StatusbarControls } from '@/app/shell/statusbar-controls'
 import { group, split } from '@/components/pane-shell/tree/model'
 import { $activeTreeGroup, $hiddenTreePanes, $layoutTree } from '@/components/pane-shell/tree/store'
 import { registry } from '@/contrib/registry'
 import { $approvalModes } from '@/store/approval-mode'
 import type * as Gateway from '@/store/gateway'
-import { $focusedTreePaneId } from '@/store/session-focus'
 import { setPortalStatusBarOpen } from '@/store/portal-status-bar'
+import { $focusedTreePaneId } from '@/store/session-focus'
 import { providePortalPresentation } from '@/store/shell-presentation'
 import { stubMenuDomApis, stubResizeObserver } from '@/test/jsdom'
 
@@ -268,8 +268,12 @@ function contrastRatio(foreground: string, background: string): number {
     let start = 0
 
     for (let index = 0; index < value.length; index += 1) {
-      if (value[index] === '(') depth += 1
-      if (value[index] === ')') depth -= 1
+      if (value[index] === '(') {
+        depth += 1
+      }
+      if (value[index] === ')') {
+        depth -= 1
+      }
       if (value[index] === ',' && depth === 0) {
         parts.push(value.slice(start, index))
         start = index + 1
@@ -283,7 +287,9 @@ function contrastRatio(foreground: string, background: string): number {
   const parse = (value: string): Rgba => {
     const input = value.trim()
 
-    if (input === 'transparent') return [0, 0, 0, 0]
+    if (input === 'transparent') {
+      return [0, 0, 0, 0]
+    }
 
     const hex = input.match(/^#([\da-f]{3,8})$/i)?.[1]
 
@@ -307,16 +313,20 @@ function contrastRatio(foreground: string, background: string): number {
       const b = entry(second, firstWeight ? Number(firstWeight[1]) : undefined)
       const alpha = a.color[3] * a.weight + b.color[3] * b.weight
 
-      if (alpha === 0) return [0, 0, 0, 0]
+      if (alpha === 0) {
+        return [0, 0, 0, 0]
+      }
 
-      return [0, 1, 2].map(channel =>
-        (a.color[channel] * a.color[3] * a.weight + b.color[channel] * b.color[3] * b.weight) / alpha
-      ).concat(alpha) as Rgba
+      return [0, 1, 2]
+        .map(channel => (a.color[channel] * a.color[3] * a.weight + b.color[channel] * b.color[3] * b.weight) / alpha)
+        .concat(alpha) as Rgba
     }
 
     const rgb = input.match(/^rgba?\(([^)]+)\)$/i)
 
-    if (!rgb) throw new Error(`Expected a computed CSS color, received: ${value}`)
+    if (!rgb) {
+      throw new Error(`Expected a computed CSS color, received: ${value}`)
+    }
 
     const parts = rgb[1].match(/[\d.]+/g)?.map(Number) ?? []
     return [parts[0], parts[1], parts[2], parts[3] ?? 1]
