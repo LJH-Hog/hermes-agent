@@ -291,6 +291,16 @@ function StaticStatusChip({ children, item }: { children: ReactNode; item: Statu
   )
 }
 
+/** Fades only the edges with hidden content; scrolling itself stays native, including RTL's negative
+ *  scrollLeft implementations. Attributes avoid re-rendering the live readouts on every scroll frame. */
+function syncOverflowAffordance(element: HTMLDivElement): void {
+  const maximum = Math.max(0, element.scrollWidth - element.clientWidth)
+  const offset = Math.abs(element.scrollLeft)
+
+  element.dataset.overflowStart = String(offset > 1)
+  element.dataset.overflowEnd = String(offset < maximum - 1)
+}
+
 /** The open bar's chips, rendered where the status data lives. */
 export function PortalStatusBarItems(props: { contributed: ReadonlySet<string>; items: readonly StatusbarItem[] }) {
   const navigate = useNavigate()
@@ -300,6 +310,7 @@ export function PortalStatusBarItems(props: { contributed: ReadonlySet<string>; 
   const copy = usePortalStatusBarCopy()
   // Escape during a move cancels the move and nothing under it (lib/escape-layers.ts).
   const releaseEscape = useRef<(() => void) | null>(null)
+  const scrollRegion = useRef<HTMLDivElement>(null)
   // Whether the latest press on a chip became a drag: a menu chip opens on release only if not.
   const pressDragged = useRef(false)
   const dragHost = useMemo(() => ({ pressBecameDrag: () => pressDragged.current }), [])
@@ -317,6 +328,45 @@ export function PortalStatusBarItems(props: { contributed: ReadonlySet<string>; 
     },
     []
   )
+
+  useEffect(() => {
+    const region = scrollRegion.current
+    const content = region?.firstElementChild
+
+    if (!region || !content) {
+      return
+    }
+
+    const sync = () => syncOverflowAffordance(region)
+    const onShiftWheel = (event: WheelEvent) => {
+      if (!event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX) || region.scrollWidth <= region.clientWidth) {
+        return
+      }
+
+      // A vertical wheel with Shift is a horizontal request. Handle it at the scrollport itself so
+      // fixed positioning and browser/OS wheel conventions cannot strand the chips or move the page.
+      event.preventDefault()
+      region.scrollLeft += getComputedStyle(region).direction === 'rtl' ? -event.deltaY : event.deltaY
+    }
+    const removeShiftWheel = () => region.removeEventListener('wheel', onShiftWheel)
+
+    sync()
+    region.addEventListener('wheel', onShiftWheel, { passive: false })
+
+    if (typeof ResizeObserver === 'undefined') {
+      return removeShiftWheel
+    }
+
+    // Both boxes matter: the viewport can narrow, or live labels and plugin chips can widen the row.
+    const observer = new ResizeObserver(sync)
+    observer.observe(region)
+    observer.observe(content)
+
+    return () => {
+      removeShiftWheel()
+      observer.disconnect()
+    }
+  }, [])
 
   // dnd-kit's pointer sensor cancels on the Escape keydown at the document, before that keydown
   // reaches the window handlers of the layers under the move, so the move keeps its escape layer
@@ -354,6 +404,7 @@ export function PortalStatusBarItems(props: { contributed: ReadonlySet<string>; 
 
   const shown = statusBarItems(props.items, props.contributed, hiddenIds, order)
   const sortable = shown.filter(item => !isTrailing(item))
+  const trailing = shown.filter(isTrailing)
   const sortableIds = sortable.map(item => item.id)
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -402,27 +453,45 @@ export function PortalStatusBarItems(props: { contributed: ReadonlySet<string>; 
         onDragStart={startMove}
         sensors={sensors}
       >
-        <SortableContext items={sortableIds} strategy={horizontalListSortingStrategy}>
-          <StatusbarDragHostContext.Provider value={dragHost}>
-            {sortable.map(item => (
-              <SortableStatusChip
-                item={item}
-                key={item.id}
-                onPress={() => {
-                  pressDragged.current = false
-                }}
-              >
-                <StatusbarItemView item={item} navigate={navigate} />
-              </SortableStatusChip>
-            ))}
-          </StatusbarDragHostContext.Provider>
-        </SortableContext>
+        <div
+          aria-label={copy.scrollableItems}
+          data-slot="portal-status-bar-scroll"
+          onFocusCapture={event => {
+            if (event.target instanceof HTMLElement && event.target !== event.currentTarget) {
+              event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+            }
+          }}
+          onScroll={event => syncOverflowAffordance(event.currentTarget)}
+          ref={scrollRegion}
+          role="region"
+          tabIndex={0}
+        >
+          <div data-slot="portal-status-bar-scroll-content">
+            <SortableContext items={sortableIds} strategy={horizontalListSortingStrategy}>
+              <StatusbarDragHostContext.Provider value={dragHost}>
+                {sortable.map(item => (
+                  <SortableStatusChip
+                    item={item}
+                    key={item.id}
+                    onPress={() => {
+                      pressDragged.current = false
+                    }}
+                  >
+                    <StatusbarItemView item={item} navigate={navigate} />
+                  </SortableStatusChip>
+                ))}
+              </StatusbarDragHostContext.Provider>
+            </SortableContext>
+          </div>
+        </div>
       </DndContext>
-      {shown.filter(isTrailing).map(item => (
-        <StaticStatusChip item={item} key={item.id}>
-          <StatusbarItemView item={item} navigate={navigate} />
-        </StaticStatusChip>
-      ))}
+      <div data-slot="portal-status-bar-trailing">
+        {trailing.map(item => (
+          <StaticStatusChip item={item} key={item.id}>
+            <StatusbarItemView item={item} navigate={navigate} />
+          </StaticStatusChip>
+        ))}
+      </div>
       {inFrameMenu && menu}
     </div>
   )

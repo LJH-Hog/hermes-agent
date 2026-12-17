@@ -169,9 +169,10 @@ export function useApprovalModeStatusbarItem(
   return {
     // `approval-mode-off` is the redesign bar's hook: its chip rule restyles every chip alike (portal-status-bar.css).
     className: mode === 'off' ? 'approval-mode-off bg-(--chrome-action-hover) text-foreground' : undefined,
+    detail: labels[mode],
     icon: mode === 'off' ? <ShieldOff className="size-3.5" /> : <Shield className="size-3.5 opacity-70" />,
     id: 'approval-mode',
-    label: labels[mode],
+    label: copy.title,
     menuAlign: 'end',
     menuClassName: 'w-72 p-1',
     menuContent: menu,

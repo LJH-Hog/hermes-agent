@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { STATUSBAR_WAITING, type StatusbarItem } from '@/app/shell/statusbar-controls'
+import type { BundledLocale } from '@/i18n/types'
 import { $browserShortViewport, $virtualKeyboardOpen } from '@/lib/browser-viewport'
 import { ESCAPE_PRIORITY, isTopEscapeLayer } from '@/lib/escape-layers'
 import { setInterfaceMode } from '@/store/interface-mode'
@@ -14,6 +15,7 @@ import { $shellChoice } from '@/store/shell-variant'
 import { $statusbarHiddenIds, $statusbarOrder } from '@/store/statusbar-prefs'
 import { stubMenuDomApis, stubResizeObserver } from '@/test/jsdom'
 
+import { portalStatusBarCopy } from './portal-status-bar-copy'
 import {
   PortalStatusBar,
   PortalStatusBarItems,
@@ -41,6 +43,26 @@ const BAR = [
 const PLUGINS = new Set(['some-plugin:item'])
 
 const ids = (items: readonly StatusbarItem[]) => items.map(entry => entry.id)
+
+const SCROLL_LABELS = {
+  en: 'Scrollable status items',
+  fr: 'Éléments d’état défilants',
+  de: 'Scrollbare Statuselemente',
+  es: 'Elementos de estado desplazables',
+  ja: 'スクロール可能なステータス項目',
+  zh: '可滚动的状态项目',
+  'zh-hant': '可捲動的狀態項目',
+  ru: 'Прокручиваемые элементы состояния',
+  ar: 'عناصر الحالة القابلة للتمرير'
+} satisfies Record<BundledLocale, string>
+
+describe('status bar localization', () => {
+  it('names the scroll region in every bundled locale', () => {
+    for (const [locale, label] of Object.entries(SCROLL_LABELS) as [BundledLocale, string][]) {
+      expect(portalStatusBarCopy(locale).scrollableItems).toBe(label)
+    }
+  })
+})
 
 describe('the redesign’s split of the statusbar', () => {
   it('puts the chat’s readouts on the bar, workspace first, then plugins’, update pill last, without waiting or hidden ones', () => {
@@ -415,6 +437,36 @@ describe('reordering the redesign’s status bar', () => {
     renderBar()
 
     expect(chipOrder()).toEqual(['approval-mode', 'workspace-cwd', 'cache-hit-rate', 'version-client'])
+  })
+
+  it('keeps leading chips in a labelled native scroll region and trailing controls outside it', () => {
+    renderBar()
+
+    const scroll = screen.getByRole('region', { name: SCROLL_LABELS.en })
+    const trailing = root.querySelector<HTMLElement>('[data-slot="portal-status-bar-trailing"]')!
+    const items = root.querySelector<HTMLElement>('[data-slot="portal-status-bar-items"]')!
+    const toggle = screen.getByRole('button', { name: 'Collapse status bar' })
+
+    expect(scroll.dataset.slot).toBe('portal-status-bar-scroll')
+    expect(scroll.tabIndex).toBe(0)
+    expect(within(scroll).getByText('workspace-cwd')).toBeTruthy()
+    expect(within(scroll).queryByText('version-client')).toBeNull()
+    expect(trailing.contains(chip('version-client'))).toBe(true)
+    expect(items.contains(toggle)).toBe(false)
+
+    Object.defineProperties(scroll, {
+      clientWidth: { configurable: true, value: 120 },
+      scrollLeft: { configurable: true, value: 0, writable: true },
+      scrollWidth: { configurable: true, value: 420 }
+    })
+    fireEvent.scroll(scroll)
+    expect(scroll.dataset.overflowStart).toBe('false')
+    expect(scroll.dataset.overflowEnd).toBe('true')
+
+    scroll.scrollLeft = 300
+    fireEvent.scroll(scroll)
+    expect(scroll.dataset.overflowStart).toBe('true')
+    expect(scroll.dataset.overflowEnd).toBe('false')
   })
 
   it('moves a chip with the keyboard and remembers it', async () => {

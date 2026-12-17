@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { atom } from 'nanostores'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -64,6 +64,24 @@ function Harness({
 }
 
 describe('approval mode statusbar item', () => {
+  it.each([
+    { label: 'Manual', mode: 'manual' },
+    { label: 'Smart', mode: 'smart' },
+    { label: 'Off', mode: 'off' }
+  ] as const)('returns the shared category label and $mode detail', async ({ label, mode }) => {
+    const requestGateway = vi.fn(async () => ({ value: mode }))
+    gatewayAnswer.current = requestGateway
+
+    const { result } = renderHook(() =>
+      useApprovalModeStatusbarItem({ connectionId: 'local', profile: 'default' }, 'open')
+    )
+
+    await waitFor(() => expect(result.current.label).toBe('Approval mode'))
+    expect(result.current.detail).toBe(label)
+    expect(result.current.id).toBe('approval-mode')
+    expect(result.current.title).toBe(`Approval mode: ${label}`)
+  })
+
   it('scopes the hint to workspaces that declare per-profile approvals without extra mode reads', async () => {
     const previousTree = $layoutTree.get()
     const previousGroup = $activeTreeGroup.get()
@@ -110,11 +128,11 @@ describe('approval mode statusbar item', () => {
       })
       expect(screen.getByRole('button', { name: 'Per profile' })).toBeTruthy()
       act(() => $hiddenTreePanes.set(new Set([room])))
-      await waitFor(() => expect(screen.getByRole('button', { name: /^off$/i })).toBeTruthy())
+      await waitFor(() => expect(screen.getByRole('button', { name: /approval mode\s*off/i })).toBeTruthy())
       act(() => $hiddenTreePanes.set(new Set()))
 
       act(() => $activeTreeGroup.set('chat'))
-      await waitFor(() => expect(screen.getByRole('button', { name: /^off$/i })).toBeTruthy())
+      await waitFor(() => expect(screen.getByRole('button', { name: /approval mode\s*off/i })).toBeTruthy())
 
       act(() => {
         $layoutTree.set(layout(room))
@@ -122,7 +140,7 @@ describe('approval mode statusbar item', () => {
       })
       expect(screen.getByRole('button', { name: 'Per profile' })).toBeTruthy()
       act(() => $hiddenTreePanes.set(new Set([room])))
-      expect(screen.getByRole('button', { name: /^off$/i })).toBeTruthy()
+      expect(screen.getByRole('button', { name: /approval mode\s*off/i })).toBeTruthy()
       act(() => $hiddenTreePanes.set(new Set()))
 
       // A workspace that declares no approval scope keeps the profile's menu.
@@ -130,7 +148,7 @@ describe('approval mode statusbar item', () => {
         $layoutTree.set(layout(room, true))
         $activeTreeGroup.set('plugin')
       })
-      expect(screen.getByRole('button', { name: /^off$/i })).toBeTruthy()
+      expect(screen.getByRole('button', { name: /approval mode\s*off/i })).toBeTruthy()
 
       // A preview covering the remembered chat keeps the chat's menu while a room is visible beside it.
       const chatBehindPreview = (active: string) =>
@@ -141,7 +159,7 @@ describe('approval mode statusbar item', () => {
         $activeTreeGroup.set('chat')
       })
       act(() => $layoutTree.set(chatBehindPreview('preview')))
-      expect(screen.getByRole('button', { name: /^off$/i })).toBeTruthy()
+      expect(screen.getByRole('button', { name: /approval mode\s*off/i })).toBeTruthy()
       expect(configReads()).toBe(1)
     } finally {
       cleanup()
@@ -156,7 +174,7 @@ describe('approval mode statusbar item', () => {
     const requestGateway = vi.fn(async (_method, params) => ({ value: params?.value ?? 'smart' }))
     render(<Harness profile="work" requestGateway={requestGateway} />)
 
-    fireEvent.pointerDown(await screen.findByRole('button', { name: /^smart$/i }), { button: 0 })
+    fireEvent.pointerDown(await screen.findByRole('button', { name: /approval mode\s*smart/i }), { button: 0 })
     fireEvent.click(await screen.findByRole('menuitemradio', { name: /manual/i }))
 
     await waitFor(() => {
@@ -238,7 +256,9 @@ describe('approval mode Off on the redesign status bar', () => {
     const chipFor = async (mode: 'manual' | 'off' | 'smart') => {
       act(() => $approvalModes.set({ 'local::default': mode }))
       const view = render(<Harness requestGateway={vi.fn(async () => ({ value: mode }))} />)
-      const button = await waitFor(() => screen.getByRole('button', { name: new RegExp(`^${mode}$`, 'i') }))
+      const button = await waitFor(() =>
+        screen.getByRole('button', { name: new RegExp(`^approval mode\\s*${mode}$`, 'i') })
+      )
       // The bar puts each item's element straight into its chip box.
       const chip = button.ownerDocument.createElement('div')
       chip.dataset.slot = 'portal-status-bar-chip'
