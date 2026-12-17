@@ -120,6 +120,44 @@ async function readPortalComposerMetrics(page: Page) {
   })
 }
 
+/** Paint-frame geometry, including the typing/settling window where attribute-only checks were vacuous. */
+async function samplePortalComposerGeometry(page: Page, durationMs = 300) {
+  return page.evaluate(async duration => {
+    const body = window.document.querySelector<HTMLElement>('[data-portal-composer] [data-slot="portal-composer-body"]')!
+    const root = body.closest<HTMLElement>('[data-portal-composer]')!
+    const surface = root.querySelector<HTMLElement>('[data-slot="composer-surface"]')!
+    const input = root.querySelector<HTMLElement>('[data-slot="composer-rich-input"]')!
+    const samples = { body: [] as number[], card: [] as number[], editor: [] as number[], floor: [] as number[] }
+    let lineHeight = 0
+    const started = performance.now()
+
+    do {
+      samples.body.push(body.getBoundingClientRect().height)
+      samples.card.push(surface.getBoundingClientRect().height)
+      samples.editor.push(input.getBoundingClientRect().height)
+      samples.floor.push(surface.getBoundingClientRect().bottom)
+      lineHeight = Number.parseFloat(getComputedStyle(input).lineHeight)
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+    } while (performance.now() - started < duration)
+
+    const last = (values: number[]) => values.at(-1)!
+    const range = (values: number[]) => Math.max(...values) - Math.min(...values)
+    return {
+      bodyHeight: last(samples.body),
+      cardHeight: last(samples.card),
+      editorHeight: last(samples.editor),
+      lineHeight,
+      ranges: {
+        body: range(samples.body),
+        card: range(samples.card),
+        editor: range(samples.editor),
+        floor: range(samples.floor)
+      },
+      samples: samples.card.length
+    }
+  }, durationMs)
+}
+
 async function openVerticalSplitBelow(page: Page) {
   const newChatButton = page.locator('[data-slot="new-session-split"] button').first()
   await expect(newChatButton).toBeVisible({ timeout: 30_000 })
@@ -357,69 +395,35 @@ test('Portal custom skin keeps split-pane backdrops uniform, scales composer tex
       await touchContext.close()
     }
 
-    // At the supported 90% text size (18px line-height < 36px min-height), an empty or single-line
-    // Portal composer must stay collapsed with zero ResizeObserver expand/collapse oscillation.
+    // At 90% (18px line-height), rest and a short draft must keep identical painted geometry on every
+    // animation frame. Sampling spans both keystrokes and the post-typing settling window.
     await page.evaluate(() => {
       const root = window.document.documentElement
       root.style.setProperty('--chat-text-scale', '0.9')
       root.style.setProperty('--chat-text-scale-relative', String(90 / 110))
     })
 
-    const stabilityAt90 = await page.evaluate(async () => {
-      const body = window.document.querySelector<HTMLElement>('[data-slot="portal-composer-body"]')!
-      const input = window.document.querySelector<HTMLElement>('[data-portal-composer] [data-slot="composer-rich-input"]')!
-      let flips = 0
-      const observer = new MutationObserver(() => {
-        flips += 1
-      })
-      observer.observe(body, { attributeFilter: ['data-expanded'], attributes: true })
-      await new Promise(resolve => setTimeout(resolve, 250))
-      observer.disconnect()
-
-      return {
-        expanded: body.hasAttribute('data-expanded'),
-        flips,
-        lineHeight: Number.parseFloat(getComputedStyle(input).lineHeight)
-      }
-    })
-
-    expect(stabilityAt90.lineHeight).toBeCloseTo(18, 1)
-    expect(stabilityAt90.expanded).toBe(false)
-    expect(stabilityAt90.flips).toBe(0)
-
-    // Typing a short single-line draft at 90% must also record zero data-expanded flips across typing and settle.
-    await page.evaluate(() => {
-      const body = window.document.querySelector<HTMLElement>('[data-slot="portal-composer-body"]')!
-      const state = { flips: 0 }
-      const observer = new MutationObserver(() => {
-        state.flips += 1
-      })
-      observer.observe(body, { attributeFilter: ['data-expanded'], attributes: true })
-      ;(window as unknown as { __composer90Watch?: { observer: MutationObserver; state: { flips: number } } }).__composer90Watch = {
-        observer,
-        state
-      }
-    })
-
+    const restingAt90 = await samplePortalComposerGeometry(page)
+    const typingAndSettling = samplePortalComposerGeometry(page, 550)
     const firstInput = page.locator('[data-portal-composer] [data-slot="composer-rich-input"]').first()
     await firstInput.click()
-    await page.keyboard.type('hi')
+    await page.keyboard.type('hi', { delay: 100 })
+    const typedAt90 = await typingAndSettling
 
-    const typedAt90 = await page.evaluate(async () => {
-      await new Promise(resolve => setTimeout(resolve, 250))
-      const handle = (window as unknown as { __composer90Watch?: { observer: MutationObserver; state: { flips: number } } }).__composer90Watch
-      handle?.observer.disconnect()
-      delete (window as unknown as { __composer90Watch?: unknown }).__composer90Watch
-      const body = window.document.querySelector<HTMLElement>('[data-slot="portal-composer-body"]')!
-
-      return {
-        expanded: body.hasAttribute('data-expanded'),
-        flips: handle?.state.flips ?? -1
+    expect(restingAt90.lineHeight).toBeCloseTo(18, 1)
+    expect(typedAt90.lineHeight).toBeCloseTo(18, 1)
+    for (const [label, sample] of [
+      ['resting', restingAt90],
+      ['typing and settling', typedAt90]
+    ] as const) {
+      expect(sample.samples, `${label}: paint frames were measured`).toBeGreaterThan(2)
+      for (const [axis, range] of Object.entries(sample.ranges)) {
+        expect(range, `${label}: ${axis} stays within one subpixel`).toBeLessThan(0.5)
       }
-    })
-
-    expect(typedAt90.expanded).toBe(false)
-    expect(typedAt90.flips).toBe(0)
+    }
+    expect(typedAt90.cardHeight).toBeCloseTo(restingAt90.cardHeight, 0)
+    expect(typedAt90.bodyHeight).toBeCloseTo(restingAt90.bodyHeight, 0)
+    expect(typedAt90.editorHeight).toBeCloseTo(restingAt90.editorHeight, 0)
 
     const classicUrl = new URL(page.url())
     classicUrl.searchParams.set('shell', 'classic')

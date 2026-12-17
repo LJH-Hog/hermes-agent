@@ -1,6 +1,16 @@
 /* Type (LANGUAGE §2). The professional Portal shell uses the bundled Mona Sans variable face for
    display and body copy, with the chosen Appearance font still leading both stacks. Raw values keep
    the mono face. Sizes are rem, so the user's text-size preference scales them; each size has one role. */
+/* Classic's gateway-connecting overlay explicitly falls back to Oswald. Register the bundled face
+   globally without returning it to Portal's Mona Sans display stack. */
+@font-face {
+  font-family: 'Oswald';
+  font-style: normal;
+  font-weight: 200 700;
+  font-display: swap;
+  src: url('../../../fonts/Oswald.ttf') format('truetype');
+}
+
 @font-face {
   font-family: 'Mona Sans';
   font-style: normal;
@@ -75,6 +85,8 @@
   /* Mona Sans display headers use a readable semibold cut; body labels keep the established
      500/600 rhythm on dark and light surfaces. */
   --portal-weight-display: 650;
+  --portal-weight-legacy: 400;
+  --portal-weight-raw: 400;
   --portal-weight-light: 300;
   --portal-weight-regular: 500;
   --portal-weight-medium: 600;

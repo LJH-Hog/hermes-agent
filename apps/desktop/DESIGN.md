@@ -571,8 +571,9 @@ The simplified `[data-portal-composer]` deliberately supersedes the earlier 52�
 card. Its semantic composer fill, control border, 12px radius and restrained token shadow frame
 an approximately 96px resting grid: `"q q q"` / `"chips chips chips"` /
 `"field field field"` / `"add . tools"`. The editor owns a full-width minimum 44px lane with
-8px horizontal insets at rest, with attachments, chips, dictation, multiline drafts and
-`[data-expanded]`; long drafts keep the existing maximum height and internal scrolling. Add stays
+8px horizontal insets at rest, with attachments, chips, dictation and multiline drafts. Growth is
+natural CSS content sizing with the existing maximum height and internal scrolling; no draft-measurement
+hook or `data-expanded` publication is involved. Add stays
 lower left while model, effort, voice and primary stay lower right. Narrow tools may wrap, but
 those actions remain reachable, and coarse-pointer sizing is unchanged. Focus-within adds the
 accent border without a glow; the quiet 2px accent edge appears only on the existing focus/drag
@@ -1018,6 +1019,9 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 
 #### Type (`type.css`)
 
+Classic's gateway-connecting overlay keeps its explicit Oswald fallback and bundled font registration;
+Portal display stacks remain Mona Sans with the chosen Appearance font first.
+
 | Token | Dark | Light | Note |
 |---|---|---|---|
 | `--portal-font-display` | `var(--dt-font-chosen, 'Mona Sans'), var(--dt-font-sans)` | ″ | H1, panel, dialog and drawer titles, the wordmark. |
@@ -1048,7 +1052,9 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-settings-row-label-line` | `1.4` | ″ |  |
 | `--portal-settings-section-line` | `1.25rem` | ″ | Section heads: Nous/Compact SemiBold on a 20px line, at the UI step (Figma's 13 drawn at 14). |
 | `--portal-settings-meta-font` | `var(--portal-font-body)` | ″ |  |
-| `--portal-weight-display` | `650` | ″ | Readable Mona Sans display weight; medium UI and navigation use 600. |
+| `--portal-weight-display` | `650` | ″ | Actual display headings only; medium UI and navigation use 600. |
+| `--portal-weight-legacy` | `400` | ″ | Signal, eyebrow, status and metadata copy keeps its legacy 400 weight. |
+| `--portal-weight-raw` | `400` | ″ | Raw `code`, `pre`, `kbd` and `.font-mono` values stay at 400, independent of the display role. |
 | `--portal-weight-light` | `300` | ″ |  |
 | `--portal-weight-regular` | `500` | ″ |  |
 | `--portal-weight-medium` | `600` | ″ |  |

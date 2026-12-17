@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
@@ -66,6 +69,7 @@ afterEach(() => {
   $shellChoice.set(null)
   setInterfaceMode('advanced')
   delete globalThis.document.documentElement.dataset.hermesDesktopHost
+  delete globalThis.document.documentElement.dataset.shell
 })
 
 function renderZone(node = group(['workspace'], { id: 'main' })) {
@@ -374,6 +378,74 @@ it('keeps a visible chat switcher in Simple mode for stacked session tabs and re
     expect(header(container)?.style.height).toBe('var(--portal-chat-bar-height)')
     expect(container.querySelector('[data-zone-tabstrip]')).not.toBeNull()
     expect(container.querySelector('[data-slot="portal-chat-bar-tools"]')).not.toBeNull()
+  } finally {
+    disposeSession()
+    dispose()
+  }
+})
+
+it('keeps workspace and session-tile close lanes and sizing stable across active panes', () => {
+  const dispose = panes()
+  const disposeSession = registry.register({
+    area: 'panes',
+    data: { placement: 'main' },
+    id: 'session-tile:one',
+    render: () => null,
+    title: 'Second chat'
+  })
+  $shellChoice.set(true)
+  setInterfaceMode('advanced')
+  globalThis.document.documentElement.dataset.shell = 'portal'
+
+  try {
+    const { container, rerender } = renderZone(
+      group(['workspace', 'session-tile:one'], { active: 'session-tile:one', id: 'main' })
+    )
+
+    // jsdom has no layout engine, so evaluate both shipped selectors against the real split-tab DOM.
+    // The declarations are the geometry contract; selector stability prevents active-pane overflow jumps.
+    const rules = [...readFileSync(resolve(process.cwd(), 'src/app/redesign/portal-shell.css'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .map(match => ({ selector: match[1].trim().replace(/\s+/g, ' '), body: match[2] }))
+    const closeLaneRule = rules.find(
+      rule =>
+        rule.selector.includes("[data-slot='pane-tab'][data-closeable]") &&
+        !rule.selector.includes('preview-tile:') &&
+        rule.body.includes('padding-inline-end: var(--pane-tab-close-width)')
+    )
+    const sizingRule = rules.find(
+      rule =>
+        rule.selector.includes("[role='tab']") &&
+        rule.body.includes('flex: 0 1 11rem') &&
+        rule.body.includes('min-inline-size: 5rem') &&
+        rule.body.includes('max-inline-size: 11rem')
+    )
+    expect(closeLaneRule).toBeTruthy()
+    expect(sizingRule).toBeTruthy()
+
+    const expectStableTabs = (activePane: string) => {
+      expect(container.querySelector<HTMLElement>('[data-tree-group]')?.dataset.zonePane).toBe(activePane)
+      for (const tabId of ['workspace', 'session-tile:one']) {
+        const tab = container.querySelector<HTMLElement>(`[data-tree-tab='${tabId}']`)
+        const content = tab?.querySelector<HTMLElement>('.pane-tab-content')
+        expect(tab?.hasAttribute('data-closeable'), `${activePane}: ${tabId} is closeable`).toBe(true)
+        expect(content?.matches(closeLaneRule!.selector), `${activePane}: ${tabId} keeps its close lane`).toBe(true)
+        expect(tab?.matches(sizingRule!.selector), `${activePane}: ${tabId} keeps 80–176px sizing`).toBe(true)
+      }
+    }
+
+    expectStableTabs('session-tile:one')
+    rerender(
+      <MemoryRouter>
+        <TreeGroup
+          node={group(['workspace', 'session-tile:one'], { active: 'workspace', id: 'main' })}
+          parentAxis="column"
+          topEdge
+        />
+      </MemoryRouter>
+    )
+    expectStableTabs('workspace')
   } finally {
     disposeSession()
     dispose()

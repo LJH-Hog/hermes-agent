@@ -28,7 +28,6 @@ import { PortalVoiceOptionsMenu } from './portal-voice-options-menu'
 import { PortalVoiceStrip, useAgentName } from './portal-voice-strip'
 import type { PortalComposerProps } from './types'
 import { usePortalAnnouncements } from './use-portal-announcements'
-import { usePortalComposerExpanded } from './use-portal-composer-grown'
 import { usePortalVoiceMetrics } from './use-portal-voice-metrics'
 
 /** Dictation's words while it streams, then a spinner + "Transcribing" until the final transcript
@@ -108,9 +107,9 @@ function placeholderStopped(state: {
 /**
  * Everything inside the composer card, for the redesign only. Classic never mounts it.
  *
- * The card is Yuna's grid: the queued line, the attachment chips, then one lane of
- * `add · field · tools`. Simple's `Approvals off` chip is NOT here — it renders out in
- * `ChatBar`, under the card, so the card itself is always a single 52–54px bar.
+ * The card keeps the queued line and attachment chips above a full-width editor, with a separate
+ * lower `add · tools` lane. Simple's `Approvals off` chip is NOT here — it renders out in
+ * `ChatBar`, under the card. The resting card is approximately 96px and grows with its content.
  */
 export function PortalComposer(props: PortalComposerProps) {
   const {
@@ -167,7 +166,6 @@ export function PortalComposer(props: PortalComposerProps) {
     dictation.status === 'transcribing' ? selector.composer.text.length : -1
   )
   const getDraftLength = useCallback(() => aui.composer().getState().text.length, [aui])
-  const grown = usePortalComposerExpanded(editorRef, attachments.length)
   const agent = useAgentName(effectiveProfile, effectiveConnectionId)
   const [touched, setTouched] = useState(false)
   const dictating = dictation.status !== 'idle'
@@ -237,7 +235,6 @@ export function PortalComposer(props: PortalComposerProps) {
       className="portal-composer-body"
       data-dictating={dictating ? '' : undefined}
       data-empty={empty ? '' : undefined}
-      data-expanded={grown || dictating ? '' : undefined}
       data-slot="portal-composer-body"
     >
       {view.showQueued && !queuedOverlapsDrawer && (

@@ -1045,7 +1045,7 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   [data-slot='panel-label'] {
   padding-inline-start: 0;
   color: var(--ui-text-primary);
-  font: 400 var(--portal-type-display-lg-size) / 1.1 var(--portal-font-display);
+  font: var(--portal-weight-display) var(--portal-type-display-lg-size) / 1.1 var(--portal-font-display);
   letter-spacing: var(--portal-tracking-display);
   text-transform: none;
 }
@@ -1161,11 +1161,12 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   padding-inline: 0;
 }
 
-/* Chat titles never move or slide under ×: their trailing 24px lane exists at rest, not only on hover. */
+/* Chat titles never move or slide under ×: their trailing 24px lane exists at rest, not only on hover.
+   Stable tab identity matters here: data-zone-pane is the ACTIVE pane, not a workspace-group marker. */
 :root[data-shell='portal']
-  [data-tree-group][data-zone-pane='workspace']
+  [data-tree-group]
   > [data-panel-header]
-  [data-slot='pane-tab'][data-closeable]
+  [data-slot='pane-tab'][data-closeable]:is([data-tree-tab='workspace'], [data-tree-tab^='session-tile:'])
   > .pane-tab-content {
   padding-inline-end: var(--pane-tab-close-width);
 }
@@ -1374,8 +1375,12 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   opacity: 1;
 }
 
-/* Chat tabs in Engineer mode: fixed-width 160px shrinking to ~100px, no chat icon, hover/focus × (Figma E3/N1). */
-:root[data-shell='portal'] [data-tree-group][data-zone-pane='workspace'] > [data-panel-header] [role='tab'] {
+/* Chat tabs in Engineer mode: fixed-width 160px shrinking to ~100px, no chat icon, hover/focus ×.
+   Key sizing to stable tab identity too: data-zone-pane changes with the active split chat. */
+:root[data-shell='portal']
+  [data-tree-group]
+  > [data-panel-header]
+  [data-slot='pane-tab'][role='tab']:is([data-tree-tab='workspace'], [data-tree-tab^='session-tile:']) {
   flex: 0 1 11rem;
   min-inline-size: 5rem;
   max-inline-size: 11rem;
@@ -1970,7 +1975,7 @@ html[data-hermes-desktop-host='browser'][data-shell='portal'][data-portal-safe-a
   color: var(--portal-text-tertiary);
   font-family: var(--portal-font-signal);
   font-size: var(--portal-type-micro-size);
-  font-weight: var(--portal-weight-display);
+  font-weight: var(--portal-weight-legacy);
 }
 
 :root[data-shell='portal'] [data-slot='bot-screen-badge'] {
@@ -2076,7 +2081,7 @@ html[data-hermes-desktop-host='browser'][data-shell='portal'][data-portal-safe-a
 :root[data-shell='portal'] [data-slot='bot-screen-hero-sub'] {
   font-family: var(--portal-font-signal);
   font-size: var(--portal-type-caption-size);
-  font-weight: var(--portal-weight-display);
+  font-weight: var(--portal-weight-legacy);
 }
 
 :root[data-shell='portal'] [data-slot='bot-screen-hero-cta'] {
@@ -2145,7 +2150,7 @@ html[data-hermes-desktop-host='browser'][data-shell='portal'][data-portal-safe-a
   color: var(--portal-text-tertiary);
   font-family: var(--portal-font-signal);
   font-size: var(--portal-type-meta-size);
-  font-weight: var(--portal-weight-display);
+  font-weight: var(--portal-weight-legacy);
   letter-spacing: var(--portal-tracking-ui);
   line-height: 1.4;
   text-align: center;

@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 /**
- * A plugin's composer control (`composer.leading` / `composer.actions`) never squishes the single-row
- * pill. The row has room for `+` · field · model/effort/voice/Send and nothing else: a contributed
- * icon pushed the field onto its 6rem floor and truncated the model name to "DeepSeek V4.1 Fla…"
- * (HADESK-626). The card now takes its two-row layout while any such control is mounted, which is
- * the same grown card a wrapped draft gets — the field keeps a row of its own, the tool lane the
- * other — and every contributed control stays a direct, one-click click target.
+ * A plugin's composer control (`composer.leading` / `composer.actions`) mounts in the intentional
+ * two-row card without changing its grid or restarting draft measurement. The field always keeps a
+ * row of its own, the add/tools lane stays below it, and contributed controls remain direct,
+ * one-click targets through registration and unregistration (HADESK-626).
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -130,12 +128,12 @@ afterEach(() => {
 })
 
 describe('portal composer with no plugin control (HADESK-626)', () => {
-  it('keeps its single-row pill exactly as before', () => {
+  it('keeps the same full-width editor and lower action lane', () => {
     const { container } = render(<Composer />)
     const body = bodyOf(container)
 
     expect(body.hasAttribute('data-expanded')).toBe(false)
-    // The one lane is still there: `+`/leading, the field, and the tool lane beside them.
+    // The editor and both lower action groups are always present, with or without a contribution.
     expect(container.querySelector("[data-slot='composer-leading-actions']")).toBeTruthy()
     expect(container.querySelector('.portal-composer-field')).toBeTruthy()
     expect(container.querySelector('.portal-composer-model')).toBeTruthy()
@@ -144,12 +142,12 @@ describe('portal composer with no plugin control (HADESK-626)', () => {
 })
 
 describe('portal composer with a plugin control (HADESK-626)', () => {
-  it('takes the two-row card for a trailing control, keeping the field and the model slot', () => {
+  it('mounts a trailing control without publishing obsolete expanded layout state', () => {
     contribute(COMPOSER_AREAS.actions, 'camera')
     const { container } = render(<Composer />)
     const body = bodyOf(container)
 
-    expect(body.hasAttribute('data-expanded')).toBe(true)
+    expect(body.hasAttribute('data-expanded')).toBe(false)
     // The control is still the plugin's own button in the tool lane, next to Send/Talk.
     const control = container.querySelector("[data-testid='camera-control']")
 
@@ -161,31 +159,32 @@ describe('portal composer with a plugin control (HADESK-626)', () => {
     expect(container.querySelector('.portal-composer-model')).toBeTruthy()
   })
 
-  it('takes the two-row card for a leading control too', () => {
+  it('keeps a leading control in the lower leading group', () => {
     contribute(COMPOSER_AREAS.leading, 'draftroom')
     const { container } = render(<Composer />)
 
-    expect(bodyOf(container).hasAttribute('data-expanded')).toBe(true)
     expect(
       container.querySelector("[data-testid='draftroom-control']")?.closest("[data-slot='composer-leading-actions']")
     ).toBeTruthy()
   })
 
-  it('collapses back to the single row once the plugin unregisters', () => {
+  it('removes a trailing control on unregister without moving the editor or actions', () => {
     contribute(COMPOSER_AREAS.actions, 'camera')
     const { container } = render(<Composer />)
-
-    expect(bodyOf(container).hasAttribute('data-expanded')).toBe(true)
+    expect(container.querySelector("[data-testid='camera-control']")).toBeTruthy()
 
     act(() => disposers.forEach(dispose => dispose()))
     disposers = []
 
-    expect(bodyOf(container).hasAttribute('data-expanded')).toBe(false)
+    expect(container.querySelector("[data-testid='camera-control']")).toBeNull()
+    expect(container.querySelector('.portal-composer-field')).toBeTruthy()
+    expect(container.querySelector("[data-slot='composer-tools']")).toBeTruthy()
   })
 
-  it('expands reactively when a plugin registers after mount and keeps expanded until the last control unregisters', () => {
+  it('mounts and unmounts contributed controls reactively', () => {
     const { container } = render(<Composer />)
-    expect(bodyOf(container).hasAttribute('data-expanded')).toBe(false)
+    expect(container.querySelector("[data-testid='lead-btn-control']")).toBeNull()
+    expect(container.querySelector("[data-testid='trail-btn-control']")).toBeNull()
 
     let disposeFirst: (() => void) | undefined
     let disposeSecond: (() => void) | undefined
@@ -194,21 +193,24 @@ describe('portal composer with a plugin control (HADESK-626)', () => {
       disposeFirst = registry.register({
         area: COMPOSER_AREAS.leading,
         id: 'lead-btn',
-        render: () => <button type="button">lead</button>
+        render: () => <button data-testid="lead-btn-control" type="button">lead</button>
       })
       disposeSecond = registry.register({
         area: COMPOSER_AREAS.actions,
         id: 'trail-btn',
-        render: () => <button type="button">trail</button>
+        render: () => <button data-testid="trail-btn-control" type="button">trail</button>
       })
     })
-    expect(bodyOf(container).hasAttribute('data-expanded')).toBe(true)
+    expect(container.querySelector("[data-testid='lead-btn-control']")).toBeTruthy()
+    expect(container.querySelector("[data-testid='trail-btn-control']")).toBeTruthy()
 
     act(() => disposeFirst?.())
-    expect(bodyOf(container).hasAttribute('data-expanded')).toBe(true)
+    expect(container.querySelector("[data-testid='lead-btn-control']")).toBeNull()
+    expect(container.querySelector("[data-testid='trail-btn-control']")).toBeTruthy()
 
     act(() => disposeSecond?.())
-    expect(bodyOf(container).hasAttribute('data-expanded')).toBe(false)
+    expect(container.querySelector("[data-testid='trail-btn-control']")).toBeNull()
+    expect(container.querySelector('.portal-composer-field')).toBeTruthy()
   })
 
   it('ignores data-only or disabled contributions in composer areas', () => {
@@ -223,7 +225,8 @@ describe('portal composer with a plugin control (HADESK-626)', () => {
     )
 
     const { container } = render(<Composer />)
-    expect(bodyOf(container).hasAttribute('data-expanded')).toBe(false)
+    expect(container.querySelector('[data-plugin-control]')).toBeNull()
+    expect(container.querySelector('.portal-composer-field')).toBeTruthy()
   })
 })
 
@@ -243,22 +246,20 @@ function ruleBody(selector: string): string {
 }
 
 const BODY = ":root[data-shell='portal'] [data-portal-composer] .portal-composer-body"
-const GROWN = `${BODY}[data-expanded]`
+const FIELD = ":root[data-shell='portal'] [data-portal-composer] .portal-composer-field"
 
-describe('the composer card’s two layouts (HADESK-626)', () => {
-  it('gives the single row `add field tools` and nothing else', () => {
+describe('the composer card’s intentional two-row layout (HADESK-626)', () => {
+  it('always gives the field a full-width row above add and tools', () => {
     const rule = ruleBody(BODY)
 
-    expect(rule).toMatch(/grid-template-columns:\s*auto minmax\(6rem, 1fr\) auto;/)
-    expect(rule).toMatch(/grid-template-areas:\s*'q q q'\s+'chips chips chips'\s+'add field tools';/)
+    expect(rule).toContain("'q q q'")
+    expect(rule).toContain("'chips chips chips'")
+    expect(rule).toContain("'field field field'")
+    expect(rule).toContain("'add . tools'")
+    expect(ruleBody(FIELD)).toContain('min-height: var(--composer-input-min-height, 2.75rem)')
   })
 
-  it('gives the grown card the field a row of its own, so no lane can squeeze it', () => {
-    const rule = ruleBody(GROWN)
-
-    // The field spans all three columns (no 6rem floor to fall back to) and the tool lane — the
-    // model pill, the voice split, `…` and every contributed control — gets the row below it.
-    expect(rule).toMatch(/grid-template-areas:\s*'q q q'\s+'chips chips chips'\s+'field field field'\s+'add \. tools';/)
-    expect(rule).toMatch(/grid-template-columns:\s*auto minmax\(0, 1fr\) auto;/)
+  it('has no obsolete draft-measurement state selectors', () => {
+    expect(CSS).not.toContain('.portal-composer-body[data-expanded]')
   })
 })

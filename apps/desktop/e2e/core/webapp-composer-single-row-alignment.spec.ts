@@ -60,11 +60,26 @@ test.beforeAll(async () => {
 
           const code = readFileSync(id, 'utf8')
           const marker = 'onSubmit={async () => true}'
-          if (!code.includes(marker)) {
-            this.error('Portal composer fixture lost its submit seam')
+          const styleMarker = "import '@/app/chat/stage.css'"
+          if (!code.includes(marker) || !code.includes(styleMarker)) {
+            this.error('Portal composer fixture lost its submit or stylesheet seam')
           }
 
-          return code.replace(marker, `${marker}\n              onTranscribeAudio={async () => 'dictated words'}`)
+          // Match the app's global-then-route cascade without editing the shared fixture. These route
+          // styles are read-only probes for the centralized typography corrections.
+          const styles = [
+            "import '@/app/redesign/portal-typography.css'",
+            "import '@/app/redesign/portal-shell.css'",
+            "import '@/app/redesign/portal-page-header.css'",
+            "import '@/app/redesign/portal-pages.css'",
+            "import '@/app/redesign/overview-pane.css'",
+            "import '@/app/redesign/design-system/design-system.css'",
+            "import '@/app/redesign/portal-status-bar.css'",
+            "import '@/app/routines/routines.css'"
+          ].join('\n')
+          return code
+            .replace(styleMarker, `${styleMarker}\n${styles}`)
+            .replace(marker, `${marker}\n              onTranscribeAudio={async () => 'dictated words'}`)
         }
       }
     ]
@@ -133,7 +148,6 @@ async function readGeometry(page: Page) {
       editorOverflowY: getComputedStyle(editor).overflowY,
       editorScrollHeight: editor.scrollHeight,
       effort: rect("[data-testid='reasoning-pill']"),
-      expanded: body.hasAttribute('data-expanded'),
       field: rect('.portal-composer-field'),
       grid: getComputedStyle(body).gridTemplateAreas,
       mic: rect('.portal-composer-mic'),
@@ -190,7 +204,6 @@ function expectTwoRowGeometry(m: Geometry, label: string, options: { resting?: b
   }
 
   if (options.resting) {
-    expect(m.expanded, `${label}: rest is not draft-grown`).toBe(false)
     expect(card.height, `${label}: resting card is about 96px`).toBeCloseTo(96, 0)
     expect(field.top - card.top, `${label}: resting top inset`).toBeCloseTo(8, 0)
     expect(m.placeholder, `${label}: placeholder is painted`).not.toBeNull()
@@ -198,10 +211,8 @@ function expectTwoRowGeometry(m: Geometry, label: string, options: { resting?: b
   }
 
   if (options.grown) {
-    expect(m.expanded, `${label}: draft or attachment growth is exposed`).toBe(true)
     expect(field.height, `${label}: grown editor exceeds its resting lane`).toBeGreaterThan(44)
     expect(editor.height, `${label}: editor retains its max-height cap`).toBeLessThanOrEqual(240.5)
-    expect(m.editorScrollHeight, `${label}: long drafts scroll inside the editor`).toBeGreaterThanOrEqual(m.editorClientHeight)
   }
 }
 
@@ -274,7 +285,7 @@ test('two-row composer: geometry survives rest, chips, dictation and multiline a
     await page.setViewportSize({ width: 1280, height: 840 })
     await setScale(page, 1)
 
-    // A real attachment store update drives the chips row and the expanded transition.
+    // A real attachment store update paints the chips row above the unchanged editor/actions grid.
     await page.evaluate(async path => {
       const store = await import(/* @vite-ignore */ path)
       store.$composerAttachments.set([
@@ -282,7 +293,7 @@ test('two-row composer: geometry survives rest, chips, dictation and multiline a
       ])
     }, '/src/store/composer.ts')
     await expect(page.locator('[data-portal-composer] [data-slot="composer-attachment"]')).toBeVisible()
-    await expect(page.locator(BODY)).toHaveAttribute('data-expanded', '')
+    await expect.poll(async () => (await readGeometry(page)).attachments?.height).toBeGreaterThan(0)
     for (const scale of SCALES) {
       await setScale(page, scale)
       expectTwoRowGeometry(await readGeometry(page), `attachments scale ${scale.toFixed(3)}`)
@@ -294,8 +305,9 @@ test('two-row composer: geometry survives rest, chips, dictation and multiline a
       store.$composerAttachments.set([])
     }, '/src/store/composer.ts')
     await expect(page.locator('[data-portal-composer] [data-slot="composer-attachments"]')).toHaveCount(0)
-    await expect(page.locator(BODY)).not.toHaveAttribute('data-expanded', '')
-    expect((await readGeometry(page)).card!.bottom).toBeCloseTo(resting.card!.bottom, 0)
+    const clearedAttachments = await readGeometry(page)
+    expect(clearedAttachments.card!.bottom).toBeCloseTo(resting.card!.bottom, 0)
+    expectTwoRowGeometry(clearedAttachments, 'attachments cleared', { resting: true })
 
     // Dictation is a real mic transition with Chromium's fake audio device; the empty editor keeps its lane.
     await page.locator('[data-portal-composer] .portal-composer-mic').click()
@@ -327,7 +339,7 @@ test('two-row composer: geometry survives rest, chips, dictation and multiline a
       await page.keyboard.up('Shift')
       await page.keyboard.type(`line ${line}`)
     }
-    await expect(page.locator(BODY)).toHaveAttribute('data-expanded', '')
+    await expect.poll(async () => (await readGeometry(page)).field!.height).toBeGreaterThan(44)
     for (const scale of SCALES) {
       await setScale(page, scale)
       const m = await readGeometry(page)
@@ -336,40 +348,125 @@ test('two-row composer: geometry survives rest, chips, dictation and multiline a
     }
 
     await setScale(page, 1)
+    for (let line = 6; line < 32; line++) {
+      await page.keyboard.down('Shift')
+      await page.keyboard.press('Enter')
+      await page.keyboard.up('Shift')
+      await page.keyboard.type(`long draft line ${line}`)
+    }
+    const capped = await readGeometry(page)
+    expectTwoRowGeometry(capped, 'long draft at the internal cap', { grown: true })
+    expect(capped.editor!.height, 'long draft reaches the 240px cap').toBeCloseTo(240, 0)
+    expect(capped.editorScrollHeight, 'long draft has real internal overflow').toBeGreaterThan(capped.editorClientHeight)
+    expect(capped.card!.bottom, 'capped draft keeps the dock floor').toBeCloseTo(resting.card!.bottom, 0)
+    const scroll = await page.locator(EDITOR).evaluate((editor: HTMLElement) => {
+      editor.scrollTop = 0
+      const start = editor.scrollTop
+      editor.scrollTop = editor.scrollHeight
+      return { end: editor.scrollTop, start }
+    })
+    expect(scroll.start).toBe(0)
+    expect(scroll.end, 'the capped editor has a changed, usable scrollTop').toBeGreaterThan(scroll.start)
+
     await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.press('Backspace')
     await expect(page.locator('[data-portal-composer] .portal-composer-placeholder')).toBeVisible()
-    await expect(page.locator(BODY)).not.toHaveAttribute('data-expanded', '')
     expectTwoRowGeometry(await readGeometry(page), 'returned to rest', { resting: true })
   } finally {
     await page.close()
   }
 })
 
-test('Portal display and body typography use bundled Mona Sans without condensed tracking', async () => {
+test('Portal typography loads real faces and separates display, status, signal and raw weights', async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 840 }, reducedMotion: 'reduce' })
 
   try {
     await page.goto(url)
     await expect(page.locator(EDITOR)).toBeVisible({ timeout: 120_000 })
-    const type = await page.evaluate(editorSelector => {
-      const probe = document.createElement('div')
-      probe.style.position = 'absolute'
-      probe.style.visibility = 'hidden'
+    const type = await page.evaluate(async editorSelector => {
+      const mounted: HTMLElement[] = []
+      const mount = <T extends HTMLElement>(element: T) => {
+        element.style.position = 'absolute'
+        element.style.visibility = 'hidden'
+        document.body.appendChild(element)
+        mounted.push(element)
+        return element
+      }
+      const probe = mount(document.createElement('div'))
       probe.style.fontFamily = 'var(--portal-font-display)'
       probe.style.fontWeight = 'var(--portal-weight-display)'
       probe.style.fontSize = 'var(--portal-type-display-xl-size)'
       probe.style.letterSpacing = 'var(--portal-tracking-display)'
-      document.body.appendChild(probe)
+
+      const actualDisplay = mount(document.createElement('div'))
+      actualDisplay.dataset.slot = 'dialog-title'
+      actualDisplay.textContent = 'Display title'
+      const statusMetadata = mount(document.createElement('span'))
+      statusMetadata.dataset.slot = 'bot-screen-meta'
+      statusMetadata.textContent = '2 minutes ago'
+      const statusChip = mount(document.createElement('div'))
+      statusChip.dataset.slot = 'portal-status-bar-chip'
+      const statusCopy = document.createElement('span')
+      statusCopy.textContent = 'Gateway ready'
+      statusChip.appendChild(statusCopy)
+      const signalCopy = mount(document.createElement('span'))
+      signalCopy.className = 'portal-page-header-eyebrow'
+      signalCopy.textContent = 'Workspace settings'
+      const explicitRaw = mount(document.createElement('code'))
+      explicitRaw.className = 'ds-token-name'
+      explicitRaw.textContent = '--portal-weight-raw'
+
+      const routineOutput = mount(document.createElement('details'))
+      routineOutput.className = 'routines-banner-raw'
+      const routineOutputValue = document.createElement('p')
+      routineOutputValue.textContent = 'raw run output'
+      routineOutput.appendChild(routineOutputValue)
+      const routineInstruction = mount(document.createElement('div'))
+      routineInstruction.className = 'routines-summary-instruction'
+      const routineInstructionValue = document.createElement('p')
+      routineInstructionValue.textContent = 'Agent instructions'
+      routineInstruction.appendChild(routineInstructionValue)
+      const routineFacts = mount(document.createElement('dl'))
+      routineFacts.className = 'routines-summary-facts'
+      const routineFactsValue = document.createElement('dd')
+      routineFactsValue.textContent = 'Agent fact'
+      routineFacts.appendChild(routineFactsValue)
+
+      const rawProbes = ['code', 'pre', 'kbd'].map(tag => mount(document.createElement(tag)))
+      const utilityProbe = mount(document.createElement('span'))
+      utilityProbe.className = 'font-mono'
+      rawProbes.push(utilityProbe)
+      for (const raw of rawProbes) raw.textContent = 'raw'
+
+      const face = (loaded: FontFace) => ({
+        family: loaded.family.replace(/["']/g, ''),
+        status: loaded.status,
+        weight: loaded.weight
+      })
+      const monaFaces = (await document.fonts.load('650 32px "Mona Sans"', 'Display title')).map(face)
+      const oswaldFaces = (await document.fonts.load('400 16px "Oswald"', 'Classic gateway')).map(face)
       const display = getComputedStyle(probe)
       const result = {
+        actualDisplayWeight: getComputedStyle(actualDisplay).fontWeight,
         displayFamily: display.fontFamily,
         displaySize: display.fontSize,
         displayTracking: display.letterSpacing,
         displayWeight: display.fontWeight,
-        editorFamily: getComputedStyle(document.querySelector(editorSelector)!).fontFamily
+        editorFamily: getComputedStyle(document.querySelector(editorSelector)!).fontFamily,
+        explicitRawWeight: getComputedStyle(explicitRaw).fontWeight,
+        monaFaces,
+        monaReady: document.fonts.check('650 32px "Mona Sans"', 'Display title'),
+        oswaldFaces,
+        oswaldReady: document.fonts.check('400 16px "Oswald"', 'Classic gateway'),
+        rawWeights: rawProbes.map(raw => getComputedStyle(raw).fontWeight),
+        routineFactsWeight: getComputedStyle(routineFactsValue).fontWeight,
+        routineInstructionWeight: getComputedStyle(routineInstructionValue).fontWeight,
+        routineOutputWeight: getComputedStyle(routineOutputValue).fontWeight,
+        signalWeight: getComputedStyle(signalCopy).fontWeight,
+        statusCopyWeight: getComputedStyle(statusCopy).fontWeight,
+        statusMetadataWeight: getComputedStyle(statusMetadata).fontWeight
       }
-      probe.remove()
+      mounted.forEach(element => element.remove())
       return result
     }, EDITOR)
 
@@ -377,8 +474,26 @@ test('Portal display and body typography use bundled Mona Sans without condensed
     expect(type.displayFamily).not.toContain('Oswald')
     expect(type.editorFamily).toContain('Mona Sans')
     expect(type.displayWeight).toBe('650')
+    expect(type.actualDisplayWeight).toBe('650')
     expect(type.displaySize).toBe('32px')
     expect(type.displayTracking).toBe('normal')
+    expect(type.statusMetadataWeight).toBe('400')
+    expect(type.statusCopyWeight).toBe('400')
+    expect(type.signalWeight).toBe('400')
+    expect(type.explicitRawWeight).toBe('400')
+    expect(type.routineOutputWeight).toBe('400')
+    expect(type.routineInstructionWeight).toBe('400')
+    expect(type.routineFactsWeight).toBe('400')
+    expect(type.rawWeights).toEqual(['400', '400', '400', '400'])
+    expect(type.monaReady).toBe(true)
+    expect(type.oswaldReady).toBe(true)
+    expect(type.monaFaces.length).toBeGreaterThan(0)
+    expect(type.oswaldFaces.length).toBeGreaterThan(0)
+    for (const loaded of [...type.monaFaces, ...type.oswaldFaces]) {
+      expect(loaded.status).toBe('loaded')
+    }
+    expect(type.monaFaces.some(loaded => loaded.family === 'Mona Sans')).toBe(true)
+    expect(type.oswaldFaces.some(loaded => loaded.family === 'Oswald')).toBe(true)
   } finally {
     await page.close()
   }
