@@ -4,7 +4,7 @@
 
 **Goal:** Make the existing Hermes Desktop chat shell feel intentional and professional, with a useful empty state, clearer navigation and tabs, a two-row composer, and legible status information.
 
-**Architecture:** Change the current Portal React/CSS surfaces directly; do not add a plugin, parallel theme, visual dependency, backend call, or new navigation model. Reuse the existing localized composer prompt snippets and the established composer focus bus. Keep Classic, room composers, routing, persistence, streaming, shortcuts, menus, resizable/collapsible navigation, and all actions intact.
+**Architecture:** Change the current Portal React/CSS surfaces directly; do not add a plugin, parallel theme, visual dependency, backend call, or new navigation model. Reuse the existing localized composer prompt snippets and the established composer focus bus. Keep Classic, room-composer, routing, persistence, streaming, shortcut, menu, resizable/collapsible-navigation, and action behavior intact. The only intentional Classic-visible change is clearer shared approval/resource copy in Task 3, with explicit regression assertions.
 
 **Tech Stack:** React 19, TypeScript, existing CSS design tokens, Vitest/Testing Library, Playwright, Electron, pnpm 12.15.0 and Node 26.
 
@@ -75,7 +75,7 @@ In `context-menu.tsx`, import and use `PROMPT_SNIPPET_KEYS` instead of its priva
 
 In `starter-ideas.tsx`:
 - Import `useI18n`, `Codicon`, `requestComposerFocus`, `requestComposerInsert`, and `PROMPT_SNIPPET_KEYS`.
-- Remove the `if (!moment) return null` branch. Use the existing `copy.landing.title` / `subtitleRetired` as the established-user fallback. Preserve the current heading map for `first`, `back`, and `away`.
+- Remove the `if (!moment) return null` branch. Use the existing `copy.landing.title` / `subtitleRetired` as the established-user fallback and render `data-moment={moment ?? 'established'}` so the existing greeting/compact selectors still apply. Preserve the current heading map for `first`, `back`, and `away`.
 - Preserve the early `CheckIn` return exactly.
 - Below the heading, render a `<ul aria-label={t.composer.snippetsTitle} data-slot="landing-prompts">` with one button per snippet.
 - Use existing Codicons (`code`, `checklist`, `book`) decoratively. Button text is the localized snippet label and description.
@@ -94,7 +94,7 @@ Add scoped `.discovery-landing-prompts` rules:
 - `display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; width:min(100%,680px); margin:28px auto 0; padding:0; list-style:none;`
 - Buttons: full width/height, left aligned, 14px padding, 10px radius, existing hairline/control tokens, primary label and readable secondary description, visible `:focus-visible` ring, short color/background transition only.
 - Hover uses the existing selected/hover surface and accent icon, with no layout shift.
-- At the existing narrow-chat breakpoint use one column; at short heights let the normal landing scroller handle overflow.
+- Give `.discovery-landing-greeting` `container: discovery-landing / inline-size`. Use `@container discovery-landing (max-width:44rem)` for one-column cards, so the 800×600 journey collapses even though the viewport remains above the old 639.98px breakpoint. At short heights let the normal landing scroller handle overflow.
 - Do not change `data-slot="discovery-landing"` sizing or introduce fixed heights that clip 200% text.
 
 **Step 6: Run tests to verify pass**
@@ -132,7 +132,7 @@ Add/update assertions so the simplified Portal composer's resting grid is explic
 - attachment/add control at lower left;
 - model/effort/voice/primary controls at lower right.
 
-Assert that Classic and room composer selectors are not given this new grid. Update the old single-row visual spec to the new intentional contract rather than deleting coverage.
+Assert that Classic and room composer selectors are not given this new grid. Update the old single-row visual spec to the new intentional contract rather than deleting coverage. Cover resting, attachments/chips, dictation, and multiline/expanded states; normalize any `[data-expanded]` field/editor overrides so the 44px minimum lane and 8px inset do not disappear during transitions.
 
 **Step 2: Run focused tests to verify failure**
 
@@ -167,7 +167,7 @@ Change only `[data-portal-composer]` rules in `portal-composer.css`:
 - The field has a 44px minimum lane, 8px horizontal inset, and existing max-height/internal scrolling.
 - Card uses 12px radius, existing composer fill and control/hairline border, approximately 96px resting height, and a restrained token-based shadow.
 - `:focus-within` uses the accent/field border plus the existing inset focus-ring mechanism; no large glow.
-- Replace the permanent rainbow `.portal-composer-edge` with a quiet accent edge visible only for existing focus/drag states. Do not touch the room-composer edge rules.
+- Replace the permanent rainbow `.portal-composer-edge` with a quiet accent edge visible only for existing focus/drag states. Scope every override beneath `[data-portal-composer]`; leave the shared room-composer edge rules byte-for-byte intact.
 - Model and effort remain transparent 32px controls with chevrons and ellipsis. Voice/primary controls remain in their current functional order.
 - Narrow containers may wrap the existing `.portal-composer-tools`; primary action and add control must stay visible. Keep coarse-pointer sizes and reduced-motion rules.
 - Correct the existing JSX indentation only if formatter requires it; do not restructure handlers.
@@ -176,10 +176,11 @@ Change only `[data-portal-composer]` rules in `portal-composer.css`:
 
 ```bash
 $PNPM -C apps/desktop exec vitest run --project ui src/app/chat/composer/portal-composer-structure.test.tsx src/app/chat/composer/portal/portal-composer.test.tsx
+$PNPM -C apps/desktop exec playwright test -c e2e/core/playwright.config.ts e2e/core/webapp-composer-single-row-alignment.spec.ts --reporter=list
 $PNPM -C apps/desktop run typecheck
 ```
 
-Expected: PASS. Any old assertion explicitly requiring one 54px row is updated to the approved two-row UX; behavior assertions must not be weakened.
+Expected: PASS. Run the core Playwright spec both after its new assertions fail before CSS and after implementation; the root Playwright config excludes this spec, so omitting this command is not a valid gate. Any old assertion explicitly requiring one 54px row is updated to the approved two-row UX; behavior assertions must not be weakened.
 
 **Step 7: Commit**
 
@@ -207,7 +208,7 @@ git commit -m "feat(desktop): refine chat shell and composer hierarchy"
 
 Assert:
 - A read `off` approval item exposes `label: copy.title` and `detail: copy.off`; title and menu behavior are unchanged.
-- Manual/smart/unread/per-profile states retain their existing meaning and accessible titles.
+- Manual/smart/unread/per-profile states retain their existing meaning and accessible titles. Because these two shared hooks also feed Classic, explicitly assert the new readable copy through the existing shared-hook tests while asserting Classic layout, menus, IDs, and write behavior remain unchanged.
 - With no GPU, RAM label is `RAM 75 / 128 GB` for the corresponding byte values. GPU/VRAM labels use the same readable number/unit convention.
 - Polling cadence, hide defaults, visibility pause, and menu content are unchanged.
 - Populated status chips at 640, 768, and 1024px have an explicit reachable overflow path; trailing update/version pills and the bar toggle never enter the clipped/scrollable leading region. Existing drag/keyboard reorder behavior still works.
@@ -256,6 +257,7 @@ Extend `statusbar-viewport.spec.ts` to assert scrollability and fixed trailing c
 
 ```bash
 $PNPM -C apps/desktop exec vitest run --project ui src/app/redesign/portal-status-bar.test.tsx src/app/shell/approval-mode-menu.test.tsx src/app/shell/system-resources-statusbar.test.tsx
+$PNPM -C apps/desktop exec playwright test -c e2e/core/playwright.config.ts e2e/core/statusbar-viewport.spec.ts --reporter=list
 
 git add apps/desktop/src/app/shell/approval-mode-menu.tsx apps/desktop/src/app/shell/system-resources-statusbar.tsx apps/desktop/src/app/redesign/portal-status-bar.tsx apps/desktop/src/app/redesign/portal-status-bar-copy.ts apps/desktop/src/app/redesign/portal-status-bar.css apps/desktop/src/app/redesign/portal-status-bar.test.tsx apps/desktop/e2e/core/statusbar-viewport.spec.ts apps/desktop/src/app/shell/approval-mode-menu.test.tsx apps/desktop/src/app/shell/system-resources-statusbar.test.tsx
 git commit -m "feat(desktop): clarify status readouts and overflow"
@@ -324,7 +326,7 @@ git commit -m "test(desktop): verify professional chat shell across viewports"
 2. Run a final integration reviewer over the full diff and actual screenshots.
 3. Push the branch to `LJH-Hog/hermes-agent` and open a PR to the fork's `main` using `gh pr create` with browser-escaped or file-backed body text.
 4. Read `gh pr checks`; merge only after required checks are green and reviews approve. Never claim an upstream merge: upstream permission is READ-only.
-5. Fast-forward the worktree to the merged fork commit and rebuild/package from that exact commit with `pnpm -C apps/desktop run pack`.
+5. Fast-forward the worktree to the merged fork commit and rebuild/package from that exact commit with `$PNPM -C apps/desktop run pack`.
 6. Confirm gateway supervision and active-work state. Do not quit the app while agents or other live work would be interrupted. If active work exists, keep the verified build ready and report that installation is deferred by the safety gate.
 7. When idle, back up only the current app bundle if needed, install the verified bundle into the managed Desktop release path, relaunch only the Electron UI, and verify the new empty state/composer on a disposable chat. Never restart the gateway for this UI-only change.
 8. Report changed surfaces, test/build/PR evidence, installed commit, screenshots, and any remaining limitations in concise Swedish.
