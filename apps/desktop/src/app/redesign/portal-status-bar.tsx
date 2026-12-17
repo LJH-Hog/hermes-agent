@@ -299,6 +299,21 @@ function syncOverflowAffordance(element: HTMLDivElement): void {
 
   element.dataset.overflowStart = String(offset > 1)
   element.dataset.overflowEnd = String(offset < maximum - 1)
+  element.tabIndex = maximum > 0 ? 0 : -1
+}
+
+const LINE_HEIGHT_PX = 16
+
+/** Horizontal equivalent of use-wheel-handoff's line/page normalization. */
+function shiftWheelPixels(event: WheelEvent, region: HTMLElement): number {
+  const delta =
+    event.deltaMode === WheelEvent.DOM_DELTA_LINE
+      ? event.deltaY * LINE_HEIGHT_PX
+      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+        ? event.deltaY * region.clientWidth
+        : event.deltaY
+
+  return getComputedStyle(region).direction === 'rtl' ? -delta : delta
 }
 
 /** The open bar's chips, rendered where the status data lives. */
@@ -345,8 +360,10 @@ export function PortalStatusBarItems(props: { contributed: ReadonlySet<string>; 
 
       // A vertical wheel with Shift is a horizontal request. Handle it at the scrollport itself so
       // fixed positioning and browser/OS wheel conventions cannot strand the chips or move the page.
-      event.preventDefault()
-      region.scrollLeft += getComputedStyle(region).direction === 'rtl' ? -event.deltaY : event.deltaY
+      if (event.cancelable) {
+        event.preventDefault()
+      }
+      region.scrollLeft += shiftWheelPixels(event, region)
     }
     const removeShiftWheel = () => region.removeEventListener('wheel', onShiftWheel)
 
@@ -457,14 +474,18 @@ export function PortalStatusBarItems(props: { contributed: ReadonlySet<string>; 
           aria-label={copy.scrollableItems}
           data-slot="portal-status-bar-scroll"
           onFocusCapture={event => {
-            if (event.target instanceof HTMLElement && event.target !== event.currentTarget) {
+            if (
+              event.target instanceof HTMLElement &&
+              event.target !== event.currentTarget &&
+              event.currentTarget.contains(event.target)
+            ) {
               event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
             }
           }}
           onScroll={event => syncOverflowAffordance(event.currentTarget)}
           ref={scrollRegion}
           role="region"
-          tabIndex={0}
+          tabIndex={-1}
         >
           <div data-slot="portal-status-bar-scroll-content">
             <SortableContext items={sortableIds} strategy={horizontalListSortingStrategy}>

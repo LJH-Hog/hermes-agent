@@ -374,6 +374,7 @@ describe('reordering the redesign’s status bar', () => {
   })
 
   beforeEach(() => {
+    stubResizeObserver()
     $shellChoice.set(true)
     setInterfaceMode('advanced')
     setPortalStatusBarOpen(true)
@@ -448,7 +449,7 @@ describe('reordering the redesign’s status bar', () => {
     const toggle = screen.getByRole('button', { name: 'Collapse status bar' })
 
     expect(scroll.dataset.slot).toBe('portal-status-bar-scroll')
-    expect(scroll.tabIndex).toBe(0)
+    expect(scroll.tabIndex).toBe(-1)
     expect(within(scroll).getByText('workspace-cwd')).toBeTruthy()
     expect(within(scroll).queryByText('version-client')).toBeNull()
     expect(trailing.contains(chip('version-client'))).toBe(true)
@@ -460,6 +461,7 @@ describe('reordering the redesign’s status bar', () => {
       scrollWidth: { configurable: true, value: 420 }
     })
     fireEvent.scroll(scroll)
+    expect(scroll.tabIndex).toBe(0)
     expect(scroll.dataset.overflowStart).toBe('false')
     expect(scroll.dataset.overflowEnd).toBe('true')
 
@@ -467,6 +469,73 @@ describe('reordering the redesign’s status bar', () => {
     fireEvent.scroll(scroll)
     expect(scroll.dataset.overflowStart).toBe('true')
     expect(scroll.dataset.overflowEnd).toBe('false')
+  })
+
+  it('keeps an empty leading region out of the tab order', () => {
+    $statusbarHiddenIds.set(['workspace-cwd', 'cache-hit-rate', 'approval-mode'])
+    renderBar()
+
+    const scroll = screen.getByRole('region', { name: SCROLL_LABELS.en })
+    expect(scroll.querySelector('[data-slot="portal-status-bar-chip"]')).toBeNull()
+    expect(scroll.tabIndex).toBe(-1)
+  })
+
+  it('reacts to ResizeObserver by adding a tab stop only for real overflow', () => {
+    let resize: () => void = () => {}
+
+    class TestResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resize = () => callback([], this as unknown as ResizeObserver)
+      }
+
+      disconnect() {}
+      observe() {}
+      unobserve() {}
+    }
+
+    vi.stubGlobal('ResizeObserver', TestResizeObserver)
+    renderBar()
+
+    const scroll = screen.getByRole('region', { name: SCROLL_LABELS.en })
+    let contentWidth = 120
+    Object.defineProperties(scroll, {
+      clientWidth: { configurable: true, value: 120 },
+      scrollLeft: { configurable: true, value: 0, writable: true },
+      scrollWidth: { configurable: true, get: () => contentWidth }
+    })
+
+    act(() => resize())
+    expect(scroll.tabIndex).toBe(-1)
+
+    contentWidth = 420
+    act(() => resize())
+    expect(scroll.tabIndex).toBe(0)
+
+    contentWidth = 120
+    act(() => resize())
+    expect(scroll.tabIndex).toBe(-1)
+  })
+
+  it('normalizes Shift+wheel lines and pages, including RTL', () => {
+    renderBar()
+
+    const scroll = screen.getByRole('region', { name: SCROLL_LABELS.en })
+    Object.defineProperties(scroll, {
+      clientWidth: { configurable: true, value: 120 },
+      scrollLeft: { configurable: true, value: 0, writable: true },
+      scrollWidth: { configurable: true, value: 420 }
+    })
+
+    fireEvent.wheel(scroll, { deltaMode: 1, deltaY: 2, shiftKey: true })
+    expect(scroll.scrollLeft).toBe(32)
+
+    fireEvent.wheel(scroll, { deltaMode: 2, deltaY: 1, shiftKey: true })
+    expect(scroll.scrollLeft).toBe(152)
+
+    scroll.style.direction = 'rtl'
+    scroll.scrollLeft = 0
+    fireEvent.wheel(scroll, { deltaMode: 1, deltaY: 2, shiftKey: true })
+    expect(scroll.scrollLeft).toBe(-32)
   })
 
   it('moves a chip with the keyboard and remembers it', async () => {
@@ -641,6 +710,26 @@ describe('reordering the redesign’s status bar', () => {
 
     expect(chipOrder()).toEqual(['workspace-cwd', 'approval-mode', 'version-client'])
     expect($statusbarOrder.get()).toEqual([])
+  })
+
+  it('does not scroll the chip row for focus inside a portalled dropdown', async () => {
+    renderBar(MENU_CHIPS)
+
+    const trigger = menuTrigger('workspace-cwd')
+    press(trigger, 'pointerDown', 25)
+    press(trigger, 'pointerUp', 25)
+
+    const option = await screen.findByRole('menuitem', { name: 'Other project' })
+    const menuScroll = vi.fn()
+    option.scrollIntoView = menuScroll
+    fireEvent.focus(option)
+    expect(menuScroll).not.toHaveBeenCalled()
+
+    const workspace = chip('workspace-cwd')
+    const chipScroll = vi.fn()
+    workspace.scrollIntoView = chipScroll
+    fireEvent.focus(workspace)
+    expect(chipScroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
   })
 
   it('keeps the browser from claiming a touch press on a chip, so a finger can drag it', async () => {
