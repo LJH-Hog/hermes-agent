@@ -181,9 +181,9 @@ machines must not borrow each other's signals. Display elapsed time only when
 the source supplies a real timestamp. An unobserved remote failure cannot be
 inferred from a reachable roster entry.
 
-Finished settings and management frames use bundled, OFL-licensed Oswald for
-display headings and Mona Sans for body text. The Figma trial navigation font
-is not redistributed. Redesigned geometry is root-scoped because route
+Finished settings and management frames use bundled, OFL-licensed Mona Sans for
+both display headings and body text. The Figma trial navigation font is not
+redistributed. Redesigned geometry is root-scoped because route
 overlays render outside the shell: rails, the panel width and the page columns are the layout
 tokens in `tokens/space.css`. Chat uses the wide layout described below. Native titlebar sizing,
 user-controlled panes, themes, and the classic layout remain functional.
@@ -362,15 +362,15 @@ in both LTR and RTL layouts.
 Checked switches use the brand-blue track and light thumb across settings
 and the capability catalog; unchecked tracks are neutral 14% fills.
 
-The global rail (rail 16292:15233) carries no brand badge: Figma hides that layer and draws the
-window's traffic lights at the top of the column, so Figma starts the destinations 90px down on a 50px pitch; the
-build starts them at 77px on a 45px pitch, the developer rail's own start and rhythm, so the two
-rails share their rows (the lights sit in the 60px band above either way): 30px navy tiles with
-16px glyphs at .4 ink, the open one a
-brighter tile with its glyph in full ink; the foot (notifications, usage, Settings) carries 20px glyphs 40px off the
-floor, and Routines draws a clock. The rail never moves between states and has no edge of its own. The redesigned chat sidebar
+The global rail header pairs a 24px wing mark with the neutral 18px/600 wordmark.
+Expanded destination rows are 36px high with 6px corners and a 4px gap; the collapsed rail
+keeps its 40px icon targets. Selection combines the neutral selected surface with a 2px
+accent leading indicator, never text colour alone. Numeric counts use compact 18px badges,
+and the notifications/usage/Settings group stays anchored to the rail floor. Rail navigation,
+counts, collapsed/expanded resizing, sheets, panel folding and every destination action keep
+their existing behavior. The redesigned chat sidebar
 (340px, "Prod - Desktop" Panel 16292:15497) opens with its header (Top 16292:15498): the "Hermes"
-wordmark in Oswald Light 30 over a mono "// NOUS RESEARCH" caption (brand marks, never translated),
+wordmark in Mona Sans 650 at 30px over a mono "// NOUS RESEARCH" caption (brand marks, never translated),
 and at its end a 30px search button. Search lives behind that button: it brings out a rimmed field
 under New chat with the session-search shortcut's keycaps (hidden on touch), and the shortcut or the
 command palette bring it out too; Escape on an empty field or the button again puts it away and ends
@@ -479,7 +479,7 @@ A stage narrower than the column keeps `--page-content-inset` (24px, 16 on a pho
 that reads the column token (`page-column`), so a new page cannot lay its own.
 Every H1 (or agent hero) tops out at the same y; header actions end
 at the column's right edge. Global Settings is the exception ("Prod - Desktop" 06 · Settings/Account,
-16292:16447): a 640px column centred in the stage, its H1 (Oswald Light 40/48, -1px) 104px under the
+16292:16447): a 640px column centred in the stage, its H1 (Mona Sans 650, 32/48, neutral tracking) 104px under the
 stage's top with a mono description; the column's content box is its text column, 32px inside
 the 640 (the header and the scroller pad to it), so the header, section heads (14 SemiBold at .8),
 forms and every page's own content start at one x, and only the card primitives (SettingsCard,
@@ -523,9 +523,9 @@ ink, the scaffold fade (`VoiceSpokenLines`, display-only lines from `store/voice
 Words the user said to a live voice that answered them itself (no Hermes turn, so no prompt
 bubble) take the same row with the mic glyph and an upright "You said:" lead, right above that
 reply. The stage is a
-veil over the launch's artwork, lighter behind a new chat than behind a conversation. The composer has no ring: its static 2px spectrum edge
-is full strength while it holds focus and dims when focus leaves; its native base
-text is 14px before the
+veil over the launch's artwork, lighter behind a new chat than behind a conversation. The simplified composer has no outer glow: its 2px accent edge
+appears on the existing focus and drag states and disappears when they clear. The card's focus border and
+the editor's existing inset focus ring remain distinct. Its native base text is 14px before the
 user's scale, retaining the browser minimum. Floating dialogs inherit redesigned padding, display typography, and
 brand-blue primary actions and the shell's corner radius through root-scoped
 rules; their classic defaults remain unchanged. Route overlays and body-portalled dialogs are siblings of the
@@ -567,13 +567,18 @@ Usage collection belongs to a consenting connection/profile, not merely the
 foreground UI. Changing scope revokes the old metrics binding immediately;
 events during rebinding are discarded, never replayed under later consent.
 
-The redesigned composer is 640 × 148 on an empty landing (msg 16292:15670). In a populated native
-conversation it keeps the 148px base height, spans the shared conversation column (up to 960px) and
-docks 30px above the stage floor. Its card is navy, white .05 / blue .10 / black .80 flattened onto
-the stage (white on light), with no shadow, and its resting prompt is the card's heading line (16292:15681) in
-tertiary ink, not Figma's full ink: a hint in the ink of typed text reads as already typed; Figma's dim second line ("Prompt suggestions or processing...") is template
-copy and is not built, with model/effort as quiet right-aligned text above the input and attachment, microphone, and labeled Send
-controls below. Browser touch targets keep their larger accessibility sizing.
+The simplified `[data-portal-composer]` deliberately supersedes the earlier 52–54px single-row
+card. Its semantic composer fill, control border, 12px radius and restrained token shadow frame
+an approximately 96px resting grid: `"q q q"` / `"chips chips chips"` /
+`"field field field"` / `"add . tools"`. The editor owns a full-width minimum 44px lane with
+8px horizontal insets at rest, with attachments, chips, dictation, multiline drafts and
+`[data-expanded]`; long drafts keep the existing maximum height and internal scrolling. Add stays
+lower left while model, effort, voice and primary stay lower right. Narrow tools may wrap, but
+those actions remain reachable, and coarse-pointer sizing is unchanged. Focus-within adds the
+accent border without a glow; the quiet 2px accent edge appears only on the existing focus/drag
+states, never as Portal's former permanent rainbow. Queued lines, dictation, voice conversation,
+IME, send/Steer/Queue, growth and every handler keep their behavior. Classic and room grids and
+the room spectrum edge are not overridden by these simplified-card rules.
 Gateway menus distinguish connection from inference
 readiness. Simple mode keeps reconnect and lazy recent activity; Advanced adds
 system/restart/logs, with 28px icon controls and destructive restart styling at rest.
@@ -622,9 +627,9 @@ tie `styles.css`'s own `:root.dark` rules on specificity and must come later).
 2. **One brand gesture.** `#0000F2` fills primary actions, toggles, checked
    states and the active tab underline; everything else is neutral ink. Thin
    blue (rings, links, counts) uses the lighter brand ink on dark.
-3. **Display for names, sans for everything else.** Oswald Light only for H1,
-   panel/dialog titles and the wordmark; Mona Sans for UI; mono for paths, ids
-   and code (OFL stand-ins for Figma's Rules Compressed / Aeonik Fono Pro).
+3. **One readable sans for display and UI.** Mona Sans 600/650 for H1,
+   panel/dialog titles and wordmarks, with neutral tracking; Mona Sans for UI;
+   mono stays reserved for paths, ids, code and other raw values.
 4. **A small, fixed type scale and an AA ink ladder.** Nine sizes, four text inks
    that all pass 4.5:1 on every surface.
 5. **Radius by role.** 2 chip, 3 control, 4 card, 6 chat surface, 8 floating,
@@ -795,7 +800,7 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-raw-danger` | `#a22a20` | ″ | Danger fill and stroke (877:4212, 878:7066, 1038:7836) and its soft status text (877:4312). |
 | `--portal-raw-danger-soft` | `#cc8a84` | ″ |  |
 | `--portal-raw-danger-bright` | `#ff7373` | ″ | The danger label on dark (1038:7836): bright enough for 4.5:1 on the danger tint. |
-| `--portal-raw-spectrum-red` | `#aa1515` | ″ | The composer's spectrum edge (906:19872). |
+| `--portal-raw-spectrum-red` | `#aa1515` | ″ | The legacy room-composer spectrum edge; the simplified Portal card uses only its brand accent. |
 | `--portal-raw-spectrum-yellow` | `#ddd61c` | ″ |  |
 | `--portal-raw-gray` | `#797979` | ″ | The neutral of a hovered sidebar row's gradient (1089:8351): the selected row's brand ramp in grayscale. |
 | `--portal-raw-navy-channels` | `11 11 36` | ″ | The HUD's transcript sheet: the dark canvas navy as channels, laid at the HUD's own alphas (styles.css). Always dark, in both modes: its ink is white over someone else's window. |
@@ -1015,16 +1020,16 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 
 | Token | Dark | Light | Note |
 |---|---|---|---|
-| `--portal-font-display` | `var(--dt-font-chosen, 'Oswald'), var(--dt-font-sans)` | ″ | H1, panel, dialog and drawer titles, the wordmark. |
-| `--portal-font-body` | `var(--dt-font-chosen, 'Mona Sans'), var(--dt-font-sans)` | ″ | Every other line of UI. |
+| `--portal-font-display` | `var(--dt-font-chosen, 'Mona Sans'), var(--dt-font-sans)` | ″ | H1, panel, dialog and drawer titles, the wordmark. |
+| `--portal-font-body` | `var(--dt-font-chosen, 'Mona Sans'), var(--dt-font-sans)` | ″ | Every other line of UI. The chosen Appearance font still leads both stacks. |
 | `--portal-font-mono` | `var(--dt-font-mono)` | ″ | Raw data only: code, paths, ids, slugs and backend output, where columns and glyph shapes carry meaning. The theme's mono, the bundled JetBrains Mono standing in for Aeonik Fono. |
 | `--portal-font-signal` | `var(--dt-font-chosen, var(--dt-font-mono)), var(--dt-font-mono)` | ″ | Signal text drawn in the mono face (Figma's Nous/Uppercase and Nous/Metadata: tags, statuses, eyebrows, keycaps, captions, status-bar chips, an agent's own words). It is read, not parsed, so a chosen font leads it too; without one it is the mono face Figma draws. |
-| `--portal-type-loading-headline-size` | `clamp(30px, 3.2vw, 34px)` | ″ | The loading screen's headline (HADESK-464): Oswald Regular, 34px at a wide window, down to 30 at a narrow one, on the display tracking step. |
-| `--portal-tracking-loading-headline` | `-1px` | ″ |  |
-| `--portal-type-display-xl-size` | `2.5rem` | ″ | Page H1, agent name (1036:7378). |
+| `--portal-type-loading-headline-size` | `clamp(30px, 3.2vw, 34px)` | ″ | The loading screen's Mona Sans headline, 34px at a wide window and down to 30 at a narrow one. |
+| `--portal-tracking-loading-headline` | `0` | ″ | Neutral tracking; no condensed display treatment. |
+| `--portal-type-display-xl-size` | `2rem` | ″ | Page H1, agent name: the 32px page/display step. |
 | `--portal-type-display-lg-size` | `1.875rem` | ″ | Panel title, sub-page H2, dialog and drawer title (1036:7476, 1038:7797). |
-| `--portal-type-display-md-size` | `2.25rem` | ″ | Messaging platform drawer title (HADESK-411, Figma 2937:10668: Oswald Light 36/44). |
-| `--portal-type-display-sm-size` | `1.25rem` | ″ | Global nav brand mark (HADESK-265 / Figma 2659:20401: Oswald Light 20/24, -1%). |
+| `--portal-type-display-md-size` | `2.25rem` | ″ | Messaging platform drawer title (HADESK-411, Figma 2937:10668). |
+| `--portal-type-display-sm-size` | `1.25rem` | ″ | Small display title; the global nav brand overrides this to 18px/600 locally. |
 | `--portal-type-section-size` | `0.875rem` | ″ | Section heading, stat value (1036:7481). |
 | `--portal-type-body-size` | `0.875rem` | ″ | Row label, button, tab, input value (label 500, body 400); a dialog's body, its field labels and its lists (design review 2026-11-17: 14px body in the redesign). |
 | `--portal-type-ui-size` | `0.875rem` | ″ | Nav row, sidebar row, menu item, description. Figma draws 13px (1036:7410); the designer asked for 14 after seeing it in the app (2026-11-13). |
@@ -1037,22 +1042,22 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-type-caption-size` | `0.75rem` | ″ | UPPERCASE group labels, table headers, stat labels, menu labels (1036:7408). |
 | `--portal-type-chip-size` | `0.75rem` | ″ | UPPERCASE DEFAULT / RUNNING / EMPTY chips (1036:7318). |
 | `--portal-type-field-touch-min` | `16px` | ″ | The smallest text a field may use on a coarse pointer in the browser: iOS Safari zooms into any focused field under 16px (px, not rem: the zoom rule reads CSS pixels). |
-| `--portal-settings-h1-line` | `3rem` | ″ | Global Settings (16292:16447): the H1 at Figma's display tracking (Oswald ExtraLight); row labels in the 14px body; descriptions in Mona Sans (the mono face is for raw data only). |
+| `--portal-settings-h1-line` | `3rem` | ″ | Global Settings (16292:16447): the 32px Mona Sans H1 with neutral tracking; row labels in the 14px body; descriptions in Mona Sans (the mono face is for raw data only). |
 | `--portal-settings-h1-tracking` | `var(--portal-tracking-title)` | ″ |  |
 | `--portal-settings-row-label-size` | `0.875rem` | ″ |  |
 | `--portal-settings-row-label-line` | `1.4` | ″ |  |
 | `--portal-settings-section-line` | `1.25rem` | ″ | Section heads: Nous/Compact SemiBold on a 20px line, at the UI step (Figma's 13 drawn at 14). |
 | `--portal-settings-meta-font` | `var(--portal-font-body)` | ″ |  |
-| `--portal-weight-display` | `400` | ″ | Weights (HADESK-332): Oswald display headers stay Regular 400; Mona Sans shifts up one step (400 -> 500, 500 -> 600, 600/700 unchanged) for legibility on dark surfaces. |
+| `--portal-weight-display` | `650` | ″ | Readable Mona Sans display weight; medium UI and navigation use 600. |
 | `--portal-weight-light` | `300` | ″ |  |
 | `--portal-weight-regular` | `500` | ″ |  |
 | `--portal-weight-medium` | `600` | ″ |  |
 | `--portal-weight-semibold` | `600` | ″ |  |
 | `--font-weight-normal` | `500` | ″ |  |
 | `--font-weight-medium` | `600` | ″ |  |
-| `--portal-tracking-title` | `-1px` | ″ | Tracking per role: display headers take -1px (HADESK-332), small UI opens up, captions and chips open most. |
-| `--portal-tracking-overview` | `-1px` | ″ |  |
-| `--portal-tracking-display` | `-1px` | ″ |  |
+| `--portal-tracking-title` | `0` | ″ | Display tracking is neutral; small UI opens up, and captions and chips open most. |
+| `--portal-tracking-overview` | `0` | ″ |  |
+| `--portal-tracking-display` | `0` | ″ |  |
 | `--portal-tracking-ui` | `0.01em` | ″ |  |
 | `--portal-tracking-chip` | `0.04em` | ″ |  |
 | `--portal-tracking-caption` | `0.06em` | ″ |  |
@@ -1081,7 +1086,7 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-target-min` | `1.5rem` | ″ | The smallest hit area on a fine pointer (WCAG 2.5.8, HADESK-322): every icon and text control is at least 24px square, however small its glyph; a dense row keeps its rhythm with negative block margins rather than a shrunken target. |
 | `--portal-space-compact` | `0.75rem` | ″ | A phone's tighter rhythm (compact and short windows): the composer's padding and gaps, its dock's floor, and on touch its control rows, whose 44px targets overlap the padding. |
 | `--portal-space-tight` | `0.5rem` | ″ |  |
-| `--portal-composer-single-row` | `3.125rem` | ″ | The simplified composer's resting row (HADESK-378). |
+| `--portal-composer-single-row` | `3.125rem` | ″ | Legacy layout metric only: the simplified composer now uses a 44px editor lane, a 36px action lane and an approximately 96px resting card. |
 | `--portal-composer-row-touch` | `1.75rem` | ″ |  |
 | `--portal-safe-top` | `env(safe-area-inset-top, 0px)` | ″ | The browser's safe area (notch, home indicator) once the page is laid out under it (viewport-fit=cover, app/redesign/browser-chrome.ts); zero on every other host. The app root is inset by it as a whole (portal-shell.css), so only body-portalled surfaces (dialogs) read these. |
 | `--portal-safe-bottom` | `env(safe-area-inset-bottom, 0px)` | ″ |  |
@@ -1224,7 +1229,7 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 
 | Token | Dark | Light | Note |
 |---|---|---|---|
-| `--portal-layer-dock` | `5` | ″ | The docked composer's own top layer (its spectrum edge over the card). |
+| `--portal-layer-dock` | `5` | ″ | The docked composer's own top layer (its state edge over the card). |
 | `--portal-layer-stage-overlay` | `20` | ″ | What floats over the transcript inside the stage (the conversation header row). |
 | `--portal-layer-sheet-scrim` | `44` | ″ | Sheets below wide (the chat sidebar, a page panel) and their scrim: over the stage and the band, under menus and popovers (z-50), so a row's menu opens over its sheet. The rail joins a compact sheet from outside the page layer, so it alone sits just over route pages and z-50 surfaces. |
 | `--portal-layer-sheet` | `45` | ″ |  |
@@ -1286,9 +1291,9 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-sidebar-head-bottom` | `1.5rem` | ″ | `(max-width: 639.98px)`: `1rem`. |
 | `--portal-sidebar-head-start` | `1.875rem` | ″ | `(max-width: 639.98px)`: `1rem`. |
 | `--portal-sidebar-head-end` | `1.75rem` | ″ | `(max-width: 639.98px)`: `0.75rem`. |
-| `--portal-sidebar-wordmark-size` | `2rem` | ″ | Chats column title (Figma 2659:20401: Oswald Light 32/36, -1px). `(max-width: 639.98px)`: `1.5rem`. |
+| `--portal-sidebar-wordmark-size` | `2rem` | ″ | Chats column title in Mona Sans 650 with neutral tracking. `(max-width: 639.98px)`: `1.5rem`. |
 | `--portal-sidebar-wordmark-line` | `2.25rem` | ″ | `(max-width: 639.98px)`: `1.75rem`. |
-| `--portal-sidebar-wordmark-tracking` | `-1px` | ″ |  |
+| `--portal-sidebar-wordmark-tracking` | `-1px` | ″ | Legacy token value; `portal-shell.css` overrides the rendered Portal wordmark to neutral `0`. |
 | `--portal-sidebar-wordmark-gap` | `0.625rem` | ″ |  |
 | `--portal-sidebar-inset` | `2rem` | ″ | The list (Centre 16292:15509): section captions and row text on a 32px inset; New chat and row fills bleed 12px past it (the 300px New chat in a 340px panel); 12px between the actions and the first section. `(max-width: 639.98px)`: `1rem`. |
 | `--portal-sidebar-bleed` | `0.75rem` | ″ | `(max-width: 639.98px)`: `0.375rem`. |
@@ -1980,6 +1985,12 @@ restore minimized or fully hidden side groups without changing the selected tab.
 Lower panels keep local headers. Empty header space moves the window;
 tabs and actions remain no-drag, with native-control space reserved from the
 existing traffic-light and Window Controls Overlay measurements.
+
+Portal tab strips use a 52px rhythm with 36px tabs, 8px radii and 8px gaps. The active tab combines
+its selected surface and primary text with a subtle 2px inset accent edge. Closeable workspace tabs
+reserve a 24px trailing close lane, so revealing Close never shifts the label; ellipsis, overflow,
+preview tabs and non-closeable tabs retain their existing layout. These are Portal-scoped styles only:
+global `PaneTab`, tab state, keyboard behavior and tab logic are unchanged.
 
 On macOS, native traffic lights use a 12-point left inset in every titled window.
 Keep the renderer's startup fallback insets aligned with that position so the

@@ -1,23 +1,21 @@
 /**
- * The Portal single-row composer shares ONE vertical centreline: `+`, the placeholder/typed editor,
- * the model and effort pills, the mic split button and the circular voice/send button all sit on the
- * card's own centre at every chat-text scale, and the row still grows upward without moving `+`.
- *
- * Real Chromium against the fixture (`src/test/portal-composer-alignment.fixture.tsx`), no gateway:
- * the geometry is read off the painted layout. This guards the regression where the editor's scaled
- * line-height made a single-row editor taller than the 36px control lane, and the body's
- * `align-items: end` then dropped the model/effort/mic/send lane below the centreline.
+ * The Portal two-row composer keeps a full-width editor above a separate action lane at every
+ * chat-text scale. Real Chromium reads the painted grid and control geometry through rest,
+ * attachments, dictation, narrow widths and multiline growth; no gateway is required.
  */
 
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { type Browser, chromium, expect, test } from '@playwright/test'
+import { type Browser, chromium, expect, type Page, test } from '@playwright/test'
 import { createServer, type ViteDevServer } from 'vite'
 
 const desktopRoot = fileURLToPath(new URL('../..', import.meta.url))
 
 /** The chat-text presets (`store/chat-text-scale.ts`), as `--chat-text-scale-relative` (Default 110). */
 const SCALES = [90, 100, 110, 125, 150, 175].map(preset => preset / 110)
+const BODY = '[data-portal-composer] [data-slot="portal-composer-body"]'
+const EDITOR = '[data-portal-composer] [data-slot="composer-rich-input"]'
 
 let server: ViteDevServer
 let browser: Browser
@@ -51,12 +49,32 @@ test.beforeAll(async () => {
             }
           })
         }
+      },
+      {
+        name: 'portal-composer-alignment-dictation',
+        enforce: 'pre',
+        load(id) {
+          if (!id.endsWith('/src/test/portal-composer-alignment.fixture.tsx')) {
+            return null
+          }
+
+          const code = readFileSync(id, 'utf8')
+          const marker = 'onSubmit={async () => true}'
+          if (!code.includes(marker)) {
+            this.error('Portal composer fixture lost its submit seam')
+          }
+
+          return code.replace(marker, `${marker}\n              onTranscribeAudio={async () => 'dictated words'}`)
+        }
       }
     ]
   })
   await server.listen()
   url = `${server.resolvedUrls!.local[0]}portal-composer-alignment-test`
-  browser = await chromium.launch({ executablePath: process.env.HERMES_E2E_CHROMIUM || undefined })
+  browser = await chromium.launch({
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+    executablePath: process.env.HERMES_E2E_CHROMIUM || undefined
+  })
 })
 
 test.afterAll(async () => {
@@ -64,37 +82,130 @@ test.afterAll(async () => {
   await server?.close()
 })
 
-/** Vertical centres (border-box) of the single row's controls, read from the live layout. */
-function readCentres() {
-  const centre = (selector: string) => {
-    const el = document.querySelector<HTMLElement>(`[data-portal-composer] ${selector}`)
+async function setScale(page: Page, scale: number) {
+  await page.evaluate(value => document.documentElement.style.setProperty('--chat-text-scale-relative', String(value)), scale)
+  await page.waitForTimeout(100)
+}
 
-    if (!el) {
-      return null
+async function readGeometry(page: Page) {
+  return page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>('[data-portal-composer]')!
+    const rect = (selector: string) => {
+      const el = root.querySelector<HTMLElement>(selector)
+      if (!el) {
+        return null
+      }
+
+      const box = el.getBoundingClientRect()
+      return {
+        bottom: box.bottom,
+        height: box.height,
+        left: box.left,
+        right: box.right,
+        top: box.top,
+        width: box.width
+      }
     }
+    const body = root.querySelector<HTMLElement>('[data-slot="portal-composer-body"]')!
+    const surface = root.querySelector<HTMLElement>('[data-slot="composer-surface"]')!
+    const editor = root.querySelector<HTMLElement>('[data-slot="composer-rich-input"]')!
+    const edge = root.querySelector<HTMLElement>('.portal-composer-edge')!
+    const surfaceStyle = getComputedStyle(surface)
+    const edgeStyle = getComputedStyle(edge)
 
-    const box = el.getBoundingClientRect()
+    return {
+      add: rect('.portal-composer-add button'),
+      attachments: rect('[data-slot="composer-attachments"]'),
+      body: rect('[data-slot="portal-composer-body"]'),
+      card: rect('[data-slot="composer-surface"]'),
+      cardBorder: surfaceStyle.borderTopWidth,
+      cardRadius: surfaceStyle.borderTopLeftRadius,
+      composerHasFocus: root.matches(':focus-within'),
+      dictating: body.hasAttribute('data-dictating'),
+      edge: {
+        backgroundColor: edgeStyle.backgroundColor,
+        backgroundImage: edgeStyle.backgroundImage,
+        height: edgeStyle.height,
+        opacity: Number(edgeStyle.opacity)
+      },
+      editor: rect('[data-slot="composer-rich-input"]'),
+      editorClientHeight: editor.clientHeight,
+      editorOverflowY: getComputedStyle(editor).overflowY,
+      editorScrollHeight: editor.scrollHeight,
+      effort: rect("[data-testid='reasoning-pill']"),
+      expanded: body.hasAttribute('data-expanded'),
+      field: rect('.portal-composer-field'),
+      grid: getComputedStyle(body).gridTemplateAreas,
+      mic: rect('.portal-composer-mic'),
+      model: rect("[data-testid='model-pill']"),
+      more: rect('.portal-composer-more'),
+      placeholder: rect('.portal-composer-placeholder'),
+      primary: rect('.portal-composer-send, .portal-composer-talk, .portal-composer-stop'),
+      toggle: rect('.portal-composer-voice-toggle'),
+      tools: rect('.portal-composer-tools'),
+      words: rect('[data-slot="portal-dictation-transcript"]')
+    }
+  })
+}
 
-    return box.width === 0 && box.height === 0 ? null : (box.top + box.bottom) / 2
+type Geometry = Awaited<ReturnType<typeof readGeometry>>
+
+function expectTwoRowGeometry(m: Geometry, label: string, options: { resting?: boolean; grown?: boolean } = {}) {
+  expect(m.grid, `${label}: editor has a full-width row`).toContain('"field field field"')
+  expect(m.grid, `${label}: actions have a separate lower row`).toContain('"add . tools"')
+  expect(m.grid.indexOf('"add . tools"'), `${label}: editor precedes actions`).toBeGreaterThan(m.grid.indexOf('"field field field"'))
+  expect(m.grid, `${label}: queued line and chips keep their rows`).toContain('"q q q" "chips chips chips"')
+  expect(m.cardRadius, label).toBe('12px')
+  expect(m.cardBorder, label).toBe('1px')
+
+  for (const [name, box] of Object.entries({ add: m.add, field: m.field, mic: m.mic, model: m.model, primary: m.primary, tools: m.tools })) {
+    expect(box, `${label}: ${name} is painted`).not.toBeNull()
   }
 
-  return {
-    attach: centre('[data-slot="composer-leading-actions"] button'),
-    cardHeight: document.querySelector<HTMLElement>('[data-portal-composer] [data-slot="composer-surface"]')!
-      .getBoundingClientRect().height,
-    effort: centre("[data-testid='reasoning-pill']"),
-    field: centre('.portal-composer-field'),
-    grown: Boolean(document.querySelector('[data-portal-composer] .portal-composer-body[data-expanded]')),
-    mic: centre('.portal-composer-mic'),
-    model: centre("[data-testid='model-pill']"),
-    placeholder: centre('.portal-composer-placeholder'),
-    send: centre('.portal-composer-send, .portal-composer-talk, .portal-composer-stop'),
-    toggle: centre('.portal-composer-voice-toggle'),
-    tools: centre('.portal-composer-tools')
+  const card = m.card!
+  const body = m.body!
+  const field = m.field!
+  const editor = m.editor!
+  const tools = m.tools!
+  const add = m.add!
+  const primary = m.primary!
+
+  expect(field.width, `${label}: field spans the grid`).toBeCloseTo(body.width, 0)
+  expect(field.height, `${label}: field keeps its 44px lane`).toBeGreaterThanOrEqual(43.5)
+  expect(editor.left - field.left, `${label}: 8px leading editor inset`).toBeCloseTo(8, 0)
+  expect(field.right - editor.right, `${label}: 8px trailing editor inset`).toBeCloseTo(8, 0)
+  expect(add.left - field.left, `${label}: add shares the field inset`).toBeCloseTo(8, 0)
+  expect(field.right - primary.right, `${label}: primary shares the field inset`).toBeCloseTo(8, 0)
+  expect(field.bottom, `${label}: actions start below the editor`).toBeLessThanOrEqual(tools.top + 0.5)
+  expect(card.bottom - add.bottom, `${label}: bottom inset`).toBeCloseTo(8, 0)
+  expect(m.editorOverflowY, label).toBe('auto')
+
+  for (const [name, box] of Object.entries({ effort: m.effort, mic: m.mic, model: m.model, primary: m.primary, toggle: m.toggle })) {
+    expect(box, `${label}: ${name} stays in the action lane`).not.toBeNull()
+    expect(Math.abs((box!.top + box!.bottom) / 2 - (add.top + add.bottom) / 2), `${label}: ${name} shares the action centre`).toBeLessThanOrEqual(0.5)
+  }
+
+  if (m.attachments) {
+    expect(m.attachments.bottom, `${label}: chips stay above the field`).toBeLessThanOrEqual(field.top + 0.5)
+  }
+
+  if (options.resting) {
+    expect(m.expanded, `${label}: rest is not draft-grown`).toBe(false)
+    expect(card.height, `${label}: resting card is about 96px`).toBeCloseTo(96, 0)
+    expect(field.top - card.top, `${label}: resting top inset`).toBeCloseTo(8, 0)
+    expect(m.placeholder, `${label}: placeholder is painted`).not.toBeNull()
+    expect(Math.abs((m.placeholder!.top + m.placeholder!.bottom) / 2 - (field.top + field.bottom) / 2), label).toBeLessThanOrEqual(0.5)
+  }
+
+  if (options.grown) {
+    expect(m.expanded, `${label}: draft or attachment growth is exposed`).toBe(true)
+    expect(field.height, `${label}: grown editor exceeds its resting lane`).toBeGreaterThan(44)
+    expect(editor.height, `${label}: editor retains its max-height cap`).toBeLessThanOrEqual(240.5)
+    expect(m.editorScrollHeight, `${label}: long drafts scroll inside the editor`).toBeGreaterThanOrEqual(m.editorClientHeight)
   }
 }
 
-test('single-row composer: every control shares one centre at every chat-text scale', async () => {
+test('two-row composer: geometry survives rest, chips, dictation and multiline at every text scale', async () => {
   test.setTimeout(180_000)
 
   const page = await browser.newPage({ viewport: { width: 1280, height: 840 }, reducedMotion: 'reduce' })
@@ -104,44 +215,170 @@ test('single-row composer: every control shares one centre at every chat-text sc
     await expect(page.locator('[data-portal-composer] [data-slot="composer-surface"]')).toBeVisible({ timeout: 120_000 })
 
     for (const scale of SCALES) {
-      await page.evaluate(value => document.documentElement.style.setProperty('--chat-text-scale-relative', String(value)), scale)
-      await page.waitForTimeout(150)
-
-      const m = await page.evaluate(readCentres)
-      const label = `scale ${scale.toFixed(3)}`
-
-      // The single row, not the grown/own-row layout.
-      expect(m.grown, label).toBe(false)
-      expect(m.tools, label).not.toBeNull()
-      expect(m.effort, label).not.toBeNull() // the effort pill stays in the wide lane
-      expect(m.placeholder, label).not.toBeNull()
-
-      // The card stays one 54px strip: the editor's one-line box IS the 36px control lane.
-      expect(m.cardHeight, label).toBeCloseTo(54, 0)
-
-      for (const [name, cy] of Object.entries({ attach: m.attach, effort: m.effort, field: m.field, mic: m.mic, model: m.model, placeholder: m.placeholder, send: m.send, toggle: m.toggle })) {
-        expect(cy, `${label}: ${name} is painted`).not.toBeNull()
-        expect(Math.abs(cy! - m.tools!), `${label}: ${name} shares the lane centre`).toBeLessThanOrEqual(0.5)
-      }
+      await setScale(page, scale)
+      expectTwoRowGeometry(await readGeometry(page), `resting scale ${scale.toFixed(3)}`, { resting: true })
     }
 
-    // Grown: the editor takes its own row and the card grows upward; `+` and the actions stay put.
-    await page.evaluate(() => document.documentElement.style.setProperty('--chat-text-scale-relative', '1'))
-    const attachTop = () => page.locator('[data-slot="composer-leading-actions"] button').boundingBox().then(b => b!.y)
-    const before = await attachTop()
+    await setScale(page, 1)
+    const resting = await readGeometry(page)
 
-    await page.locator('[data-slot="composer-rich-input"]').first().click()
+    // The simplified card has no permanent spectrum. Its existing focus/drag states own a quiet accent edge.
+    await page.evaluate(() => {
+      const target = document.createElement('button')
+      target.id = 'portal-geometry-focus-target'
+      target.style.cssText = 'position:fixed;inset:0 auto auto 0;z-index:100'
+      target.textContent = 'Outside composer'
+      document.body.appendChild(target)
+      target.focus()
+    })
+    await expect(page.locator('#portal-geometry-focus-target')).toBeFocused()
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('[data-portal-composer]')!.matches(':focus-within')))
+      .toBe(false)
+    const unfocused = await readGeometry(page)
+    expect(unfocused.composerHasFocus).toBe(false)
+    let edge = unfocused.edge
+    expect(edge.backgroundImage).toBe('none')
+    await expect.poll(async () => (await readGeometry(page)).edge.opacity).toBe(0)
+    edge = (await readGeometry(page)).edge
+    expect(edge.height).toBe('2px')
+
+    await page.locator(EDITOR).click()
+    await expect.poll(async () => (await readGeometry(page)).edge.opacity).toBe(0.8)
+    edge = (await readGeometry(page)).edge
+    expect(edge.backgroundImage).toBe('none')
+    expect(edge.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+
+    await page.evaluate(() => {
+      document.querySelector('[data-portal-composer][data-slot="composer-root"]')!.setAttribute('data-drag-active', '')
+    })
+    await expect.poll(async () => (await readGeometry(page)).edge.opacity).toBe(1)
+    await page.evaluate(() => {
+      document.querySelector('[data-portal-composer][data-slot="composer-root"]')!.removeAttribute('data-drag-active')
+    })
+
+    // Narrow controls may fold/wrap, never disappear: effort and voice options move into the real More menu.
+    await setScale(page, SCALES.at(-1)!)
+    await page.setViewportSize({ width: 480, height: 840 })
+    const narrow = await readGeometry(page)
+    expect(narrow.more).not.toBeNull()
+    for (const box of [narrow.add, narrow.model, narrow.mic, narrow.primary]) {
+      expect(box).not.toBeNull()
+      expect(box!.left).toBeGreaterThanOrEqual(narrow.card!.left)
+      expect(box!.right).toBeLessThanOrEqual(narrow.card!.right)
+    }
+    await page.locator('[data-portal-composer] .portal-composer-more').click()
+    await expect(page.getByRole('menuitem', { name: 'Change model' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Effort' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 1280, height: 840 })
+    await setScale(page, 1)
+
+    // A real attachment store update drives the chips row and the expanded transition.
+    await page.evaluate(async path => {
+      const store = await import(/* @vite-ignore */ path)
+      store.$composerAttachments.set([
+        { id: 'geometry-file', kind: 'file', label: 'geometry.md', path: '/tmp/geometry.md', refText: '@file:geometry.md' }
+      ])
+    }, '/src/store/composer.ts')
+    await expect(page.locator('[data-portal-composer] [data-slot="composer-attachment"]')).toBeVisible()
+    await expect(page.locator(BODY)).toHaveAttribute('data-expanded', '')
+    for (const scale of SCALES) {
+      await setScale(page, scale)
+      expectTwoRowGeometry(await readGeometry(page), `attachments scale ${scale.toFixed(3)}`)
+    }
+
+    await setScale(page, 1)
+    await page.evaluate(async path => {
+      const store = await import(/* @vite-ignore */ path)
+      store.$composerAttachments.set([])
+    }, '/src/store/composer.ts')
+    await expect(page.locator('[data-portal-composer] [data-slot="composer-attachments"]')).toHaveCount(0)
+    await expect(page.locator(BODY)).not.toHaveAttribute('data-expanded', '')
+    expect((await readGeometry(page)).card!.bottom).toBeCloseTo(resting.card!.bottom, 0)
+
+    // Dictation is a real mic transition with Chromium's fake audio device; the empty editor keeps its lane.
+    await page.locator('[data-portal-composer] .portal-composer-mic').click()
+    await expect(page.locator(BODY)).toHaveAttribute('data-dictating', '')
+    await expect(page.getByRole('button', { name: 'Turn off dictation' })).toBeVisible()
+    for (const scale of SCALES) {
+      await setScale(page, scale)
+      const m = await readGeometry(page)
+      expect(m.dictating, `dictation scale ${scale.toFixed(3)}`).toBe(true)
+      expect(m.grid).toContain('"words words words"')
+      expectTwoRowGeometry(m, `dictation scale ${scale.toFixed(3)}`)
+    }
+
+    await setScale(page, 1)
+    await page.getByRole('button', { name: 'Turn off dictation' }).click()
+    await expect(page.locator(BODY)).not.toHaveAttribute('data-dictating', '')
+    await expect(page.locator(EDITOR)).toContainText('dictated words')
+
+    // Return to rest, then grow through real multiline editing at every scale without moving the dock's floor.
+    await page.locator(EDITOR).click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('Backspace')
+    await expect(page.locator('[data-portal-composer] .portal-composer-placeholder')).toBeVisible()
+    await setScale(page, 1)
+
     for (let line = 0; line < 6; line++) {
       await page.keyboard.down('Shift')
       await page.keyboard.press('Enter')
       await page.keyboard.up('Shift')
       await page.keyboard.type(`line ${line}`)
     }
+    await expect(page.locator(BODY)).toHaveAttribute('data-expanded', '')
+    for (const scale of SCALES) {
+      await setScale(page, scale)
+      const m = await readGeometry(page)
+      expectTwoRowGeometry(m, `multiline scale ${scale.toFixed(3)}`, { grown: true })
+      expect(m.card!.bottom, `multiline scale ${scale.toFixed(3)} keeps the dock floor`).toBeCloseTo(resting.card!.bottom, 0)
+    }
 
-    await expect(page.locator('[data-portal-composer] .portal-composer-body[data-expanded]')).toHaveCount(1, {
-      timeout: 10_000
-    })
-    expect(await attachTop()).toBeCloseTo(before, 0)
+    await setScale(page, 1)
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('Backspace')
+    await expect(page.locator('[data-portal-composer] .portal-composer-placeholder')).toBeVisible()
+    await expect(page.locator(BODY)).not.toHaveAttribute('data-expanded', '')
+    expectTwoRowGeometry(await readGeometry(page), 'returned to rest', { resting: true })
+  } finally {
+    await page.close()
+  }
+})
+
+test('Portal display and body typography use bundled Mona Sans without condensed tracking', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 840 }, reducedMotion: 'reduce' })
+
+  try {
+    await page.goto(url)
+    await expect(page.locator(EDITOR)).toBeVisible({ timeout: 120_000 })
+    const type = await page.evaluate(editorSelector => {
+      const probe = document.createElement('div')
+      probe.style.position = 'absolute'
+      probe.style.visibility = 'hidden'
+      probe.style.fontFamily = 'var(--portal-font-display)'
+      probe.style.fontWeight = 'var(--portal-weight-display)'
+      probe.style.fontSize = 'var(--portal-type-display-xl-size)'
+      probe.style.letterSpacing = 'var(--portal-tracking-display)'
+      document.body.appendChild(probe)
+      const display = getComputedStyle(probe)
+      const result = {
+        displayFamily: display.fontFamily,
+        displaySize: display.fontSize,
+        displayTracking: display.letterSpacing,
+        displayWeight: display.fontWeight,
+        editorFamily: getComputedStyle(document.querySelector(editorSelector)!).fontFamily
+      }
+      probe.remove()
+      return result
+    }, EDITOR)
+
+    expect(type.displayFamily).toContain('Mona Sans')
+    expect(type.displayFamily).not.toContain('Oswald')
+    expect(type.editorFamily).toContain('Mona Sans')
+    expect(type.displayWeight).toBe('650')
+    expect(type.displaySize).toBe('32px')
+    expect(type.displayTracking).toBe('normal')
   } finally {
     await page.close()
   }
