@@ -58,7 +58,7 @@ export function LandingGreeting({ target }: LandingProps) {
         back: { title: copy.landing.back, line: copy.landing.subtitleRetired },
         away: { title: copy.landing.awayTitle, line: copy.landing.awayLine }
       }[moment]
-    : { title: copy.landing.title, line: copy.landing.subtitleRetired }
+    : { title: signUpRequired ? copy.landing.titlePortal : copy.landing.title, line: copy.landing.subtitleRetired }
 
   return (
     <div className="discovery-landing-greeting" data-moment={moment ?? 'established'}>

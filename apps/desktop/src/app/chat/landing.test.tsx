@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { act, cleanup, render, renderHook } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 
@@ -9,6 +12,9 @@ import { $visitorAccess } from '@/store/visitor-access'
 import { useIntroUnlessHeld } from '../discovery/held-exchange'
 
 import { useChatLanding, useComposerLanding } from './landing'
+
+const STAGE_CSS = readFileSync(resolve(process.cwd(), 'src/app/chat/stage.css'), 'utf8')
+const DISCOVERY_CSS = readFileSync(resolve(process.cwd(), 'src/app/discovery/discovery.css'), 'utf8')
 
 afterEach(() => {
   cleanup()
@@ -74,6 +80,22 @@ it('lays the greeting and prompt cards above the redesign landing, and nothing u
   expect(container.querySelectorAll('.discovery-landing-greeting > *')).toHaveLength(2)
   expect(container.querySelector('[data-slot="landing-prompts"]')).toBeTruthy()
   expect(container.querySelector('[data-slot="starter-ideas"], .discovery-ideas')).toBeNull()
+})
+
+it('widens only the landing composer enough for three prompt columns above 48rem', () => {
+  // Other discovery surfaces keep the shared 40rem token; only the landing chat overrides its dock.
+  expect(STAGE_CSS).toContain('--portal-landing-composer-width: var(--portal-column-landing);')
+  expect(STAGE_CSS).toMatch(
+    /\[data-chat-surface\]\[data-chat-landing='true'\]\s*\{\s*--portal-landing-composer-width:\s*55rem;/
+  )
+  expect(DISCOVERY_CSS).toContain('grid-template-columns: repeat(3, minmax(0, 1fr));')
+  expect(DISCOVERY_CSS).toContain('@container discovery-landing (max-width: 48rem)')
+})
+
+it('lets the expanded greeting scroll within the stage above the composer dock', () => {
+  expect(DISCOVERY_CSS).toMatch(
+    /\[data-chat-landing='true'\]\s+\.discovery-landing-greeting\[data-moment\]\s*\{[^}]*min-block-size:\s*0;[^}]*max-block-size:\s*calc\(100cqh - 7rem\);[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior:\s*contain;/
+  )
 })
 
 it('lays nothing on the landing in the classic shell', () => {

@@ -15,10 +15,12 @@
   container: chat-stage / inline-size;
 }
 
-/* The landing also needs the stage height to decide whether the composer can
-   float in the middle. Decoration only; the editor keeps its stable host
+/* The landing composer has room for its three prompt columns on a wide stage, while the shared
+   40rem landing token keeps splashes and dialogs at their designed width. The stage height decides
+   whether the composer can float in the middle. Decoration only; the editor keeps its stable host
    through the first response. */
 :root[data-shell='portal'] [data-chat-surface][data-chat-landing='true'] {
+  --portal-landing-composer-width: 55rem;
   container: chat-stage / size;
 }
 

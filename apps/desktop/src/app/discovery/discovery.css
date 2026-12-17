@@ -972,6 +972,19 @@
   text-align: start;
 }
 
+/* The greeting shares the composer's absolute dock. Bound it to the landing's size container so
+   enlarged text and short stages scroll instead of pushing its top outside the overflow-hidden chat.
+   Seven rem leaves the composer, its dock padding, the greeting gap and the centred-dock offset clear;
+   the existing container query still chooses centred or bottom docking. Tab focus scrolls the cards
+   into view, while horizontal overflow stays clipped so the column cannot drift sideways. */
+:root[data-shell='portal'] [data-chat-landing='true'] .discovery-landing-greeting[data-moment] {
+  min-block-size: 0;
+  max-block-size: calc(100cqh - 7rem);
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 :root[data-shell='portal'] .discovery-landing-prompts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1040,7 +1053,7 @@
   overflow-wrap: anywhere;
 }
 
-@container discovery-landing (max-width: 44rem) {
+@container discovery-landing (max-width: 48rem) {
   :root[data-shell='portal'] .discovery-landing-prompts {
     grid-template-columns: minmax(0, 1fr);
   }
